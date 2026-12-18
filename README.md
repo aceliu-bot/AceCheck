@@ -8,7 +8,7 @@ Media spec checker for images, audio, video & subtitles — for **Windows** and 
 | | Windows | macOS |
 |---|---|---|
 | System / 系统 | Windows 10 / 11 | macOS 13+ (Apple silicon & Intel) |
-| Release tag | `win-v1.3.0` | `mac-v1.0.0` |
+| Release tag | `win-v1.3.0` | `mac-v1.0.1` |
 | Package / 安装包 | `AceCheck_v….zip` (+ `_update.zip`) | `AceCheck_mac_v….zip` |
 
 The two versions are released and updated separately; each app only picks up updates for its own platform.
