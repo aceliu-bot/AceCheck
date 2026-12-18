@@ -1,41 +1,68 @@
 # 用 GitHub 免费的 macOS 构建机编译 AceCheck for Mac。
-# - 手动运行（Actions → Build macOS → Run workflow）：只编译，产物在本次运行页面的 Artifacts 里，用于测试。
-# - 发布 tag 以 mac-v 开头的 Release（如 mac-v1.0.0）：自动编译，并把 AceCheck_mac_v1.0.0.zip 上传到该 Release。
-#   Windows 版的 Release 用 win-v 开头的 tag（如 win-v1.3.0），不会触发这里的编译。
+# 本仓库开启了「不可变 Release」：Release 发布后不能再补传文件，所以由这里先编译、再一次性创建带安装包的 Release。
+#
+# 发布新 Mac 版：Actions → Build macOS → Run workflow → 「版本号」填 1.0.1 之类 → Run。
+#   编译成功后自动创建 Release（tag mac-v1.0.1，附件 AceCheck_mac_v1.0.1.zip），且不设为「最新版本」，
+#   这样旧版 Windows 程序（只看「最新版本」）不会误拿到 Mac 包。
+# 只想编译测试：版本号留空 → 产物在本次运行页面底部的 Artifacts 里。
+# 也可以推送 tag mac-v版本 触发发布。Windows 版用 win-v 开头的 tag，与这里无关。
 name: Build macOS
 
 on:
   workflow_dispatch:
-  release:
-    types: [published]
+    inputs:
+      version:
+        description: "要发布的 Mac 版本号（如 1.0.1）；留空 = 只编译测试，不发布"
+        required: false
+        default: ""
+  push:
+    tags: ["mac-v*"]
 
 permissions:
   contents: write
 
 jobs:
   mac:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'mac-v')
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build
+      - name: Version
+        id: v
         run: |
-          if [ "${{ github.event_name }}" = "release" ]; then
-            TAG="${{ github.event.release.tag_name }}"
-            VER="${TAG#mac-v}"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            VER="${GITHUB_REF_NAME#mac-v}"; PUBLISH=1
+          elif [ -n "${{ inputs.version }}" ]; then
+            VER="${{ inputs.version }}"; VER="${VER#mac-v}"; VER="${VER#v}"; PUBLISH=1
           else
-            VER="$(tr -d '[:space:]' < mac/VERSION)"
+            VER="$(tr -d '[:space:]' < mac/VERSION)"; PUBLISH=0
           fi
-          bash mac/build_mac.sh "$VER" "$(date +%Y-%m-%d)"
+          if ! echo "$VER" | grep -Eq '^[0-9]+(\.[0-9]+){1,2}$'; then echo "版本号格式不对：$VER（应为 1.0.1 这样）"; exit 1; fi
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: bash mac/build_mac.sh "${{ steps.v.outputs.ver }}" "$(date +%Y-%m-%d)"
 
       - uses: actions/upload-artifact@v4
         with:
           name: AceCheck-mac
           path: mac/dist/*.zip
 
-      - name: Upload to release
-        if: github.event_name == 'release'
+      - name: Publish release
+        if: steps.v.outputs.publish == '1'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" mac/dist/*.zip --clobber --repo "${{ github.repository }}"
+          VER: ${{ steps.v.outputs.ver }}
+        run: |
+          cat > notes.md <<EOF
+          **AceCheck for Mac v$VER**
+
+          - macOS 13 or later, Apple silicon & Intel / 需要 macOS 13 及以上，支持 Apple 芯片和 Intel 芯片
+          - Download \`AceCheck_mac_v$VER.zip\`, unzip and drag AceCheck to Applications. First launch: right-click › Open (macOS 15+: System Settings › Privacy & Security › Open Anyway).
+          - 下载解压后把 AceCheck 拖到「应用程序」。第一次打开请右键 › 打开（macOS 15 及以后：「系统设置 › 隐私与安全性」点「仍要打开」）。
+          - Already installed? AceCheck updates itself — click the blue update button at the bottom right. / 已安装的用户：点软件右下角蓝色的更新按钮即可自动更新。
+          EOF
+          gh release create "mac-v$VER" "mac/dist/AceCheck_mac_v$VER.zip" \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "AceCheck for Mac v$VER" --notes-file notes.md --latest=false
