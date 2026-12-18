@@ -497,6 +497,16 @@
     });
   });
 
+  // GitHub 给的是 UTC 时间（如 2026-12-18T20:37:00Z），按访问者本地时区显示为「2026-12-19 04:37 (UTC+8)」
+  function fmtTime(iso) {
+    var d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return String(iso || "").slice(0, 10);
+    function p2(n) { return (n < 10 ? "0" : "") + n; }
+    var off = -d.getTimezoneOffset(), sign = off >= 0 ? "+" : "-", a = Math.abs(off);
+    var tz = "UTC" + sign + Math.floor(a / 60) + (a % 60 ? ":" + p2(a % 60) : "");
+    return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + " (" + tz + ")";
+  }
+
   function verOf(tag, prefix) {
     var m = String(tag || "").match(prefix);
     if (!m) return null;
@@ -526,7 +536,7 @@
           best = j; bestV = v; bestA = a;
         });
         if (!best) { rel[p] = "none"; return; }
-        rel[p] = { v: bestV.join("."), size: (bestA.size / 1048576).toFixed(1), date: (best.published_at || "").slice(0, 10) };
+        rel[p] = { v: bestV.join("."), size: (bestA.size / 1048576).toFixed(1), date: fmtTime(best.published_at || bestA.updated_at) };
         document.querySelectorAll(".js-dl-" + p).forEach(function (el) { el.href = bestA.browser_download_url; });
       });
       renderMeta();
