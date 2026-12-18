@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AceCheck · Media Spec Checker for Windows</title>
+<meta name="description" content="AceCheck inspects images, audio, video and subtitles in bulk and checks them against your delivery standards.">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root {
+    --ink: #111827; --sub: #5b6474; --line: #e4e7ec; --bg: #f4f5fa;
+    --indigo: #4f46e5; --indigo-d: #3730a3; --cyan: #06b6d4; --gold: #ffc83d;
+    --pass: #15803d; --fail: #b91c1c;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--ink); background: var(--bg);
+    font: 16px/1.6 "Segoe UI", system-ui, -apple-system, "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  html[lang="zh"] body { font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif; }
+  a { color: var(--indigo); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- hero ---------- */
+  .hero {
+    position: relative; overflow: hidden; color: #fff;
+    background: linear-gradient(115deg, #1e1b4b 0%, #2b2670 52%, #163a68 100%);
+  }
+  .hero::before { /* diagonal hairlines */
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 1px, transparent 1px 14px);
+  }
+  .hero::after { /* dot grid fading right */
+    content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 45%; pointer-events: none;
+    background-image: radial-gradient(rgba(255,255,255,.22) 1px, transparent 1.4px);
+    background-size: 16px 16px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%);
+            mask-image: linear-gradient(90deg, transparent, #000 70%);
+  }
+  .glow { position: absolute; border-radius: 50%; filter: blur(60px); pointer-events: none; }
+  .glow.a { width: 420px; height: 420px; left: -120px; top: -160px; background: rgba(99,102,241,.45); }
+  .glow.b { width: 380px; height: 380px; right: 8%; bottom: -200px; background: rgba(6,182,212,.35); }
+
+  nav { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: #fff; }
+  .brand img { width: 30px; height: 30px; }
+  .nav-right { display: flex; align-items: center; gap: 6px; }
+  .nav-right a { color: rgba(255,255,255,.82); padding: 8px 12px; border-radius: 8px; font-size: 15px; }
+  .nav-right a:hover { background: rgba(255,255,255,.1); text-decoration: none; color: #fff; }
+  .lang {
+    display: inline-flex; border: 1px solid rgba(255,255,255,.28); border-radius: 999px; padding: 3px; margin-left: 8px;
+    background: rgba(255,255,255,.06);
+  }
+  .lang button {
+    border: 0; background: transparent; color: rgba(255,255,255,.8); font: inherit; font-size: 14px;
+    padding: 4px 12px; border-radius: 999px; cursor: pointer;
+  }
+  .lang button[aria-pressed="true"] { background: #fff; color: var(--indigo-d); font-weight: 600; }
+
+  .hero-body { position: relative; z-index: 2; display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; padding: 56px 0 88px; }
+  .eyebrow { display: inline-block; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); font-weight: 700; margin-bottom: 14px; }
+  html[lang="zh"] .eyebrow { letter-spacing: .12em; }
+  h1 { font-size: clamp(34px, 4.6vw, 52px); line-height: 1.12; margin: 0 0 18px; font-weight: 800; letter-spacing: -.01em; }
+  h1 .hl { background: linear-gradient(90deg, #a5b4fc, #67e8f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 18px; color: rgba(255,255,255,.82); margin: 0 0 30px; max-width: 34em; }
+
+  .dl { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+  .btn-dl {
+    display: inline-flex; align-items: center; gap: 12px; padding: 14px 26px; border-radius: 12px;
+    background: var(--gold); color: #1e1b4b; font-weight: 700; font-size: 17px;
+    box-shadow: 0 10px 30px -8px rgba(255,200,61,.55); transition: transform .15s, box-shadow .15s;
+  }
+  .btn-dl:hover { text-decoration: none; transform: translateY(-1px); box-shadow: 0 14px 34px -8px rgba(255,200,61,.7); }
+  .btn-dl svg { width: 22px; height: 22px; }
+  .dl-meta { font-size: 14px; color: rgba(255,255,255,.72); line-height: 1.5; }
+  .dl-meta b { color: #fff; font-weight: 600; }
+  .dl-meta a { color: #a5f3fc; }
+  .req { margin-top: 18px; font-size: 13.5px; color: rgba(255,255,255,.6); }
+
+  .shot {
+    border-radius: 14px; overflow: hidden; background: #fff;
+    box-shadow: 0 30px 70px -20px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.12);
+    transform: perspective(1400px) rotateY(-6deg) rotateX(2deg);
+  }
+  .shot img { display: block; width: 100%; height: auto; }
+
+  /* ---------- sections ---------- */
+  section { padding: 76px 0; }
+  .sec-head { text-align: center; max-width: 680px; margin: 0 auto 44px; }
+  .sec-head h2 { font-size: 32px; margin: 0 0 10px; line-height: 1.25; }
+  .sec-head p { color: var(--sub); margin: 0; font-size: 17px; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card {
+    background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 26px 24px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .card:hover { border-color: #c7d2fe; box-shadow: 0 12px 30px -16px rgba(79,70,229,.35); }
+  .ico {
+    width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 16px;
+    background: linear-gradient(135deg, #eef0ff, #e0f7fb); color: var(--indigo);
+  }
+  .ico svg { width: 24px; height: 24px; }
+  .card h3 { margin: 0 0 8px; font-size: 18px; }
+  .card p { margin: 0; color: var(--sub); font-size: 15px; }
+
+  .formats { background: #fff; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .fmt { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .fmt > div { border-radius: 14px; padding: 20px; background: var(--bg); }
+  .fmt h4 { margin: 0 0 6px; font-size: 15px; color: var(--indigo-d); }
+  .fmt .ext { font-family: Consolas, "Cascadia Mono", monospace; font-size: 14px; color: var(--ink); margin-bottom: 8px; }
+  .fmt .par { font-size: 13.5px; color: var(--sub); }
+
+  .result { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
+  .pill { font-size: 14px; padding: 6px 14px; border-radius: 999px; font-weight: 600; }
+  .pill.p { background: #dcfce7; color: var(--pass); }
+  .pill.f { background: #fee2e2; color: var(--fail); }
+  .pill.a { background: #dbeafe; color: #1d4ed8; }
+  .pill.r { background: #fef3c7; color: #b45309; }
+
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: s; }
+  .step { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 26px 24px 24px; position: relative; }
+  .step::before {
+    counter-increment: s; content: counter(s);
+    display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--indigo); color: #fff; font-weight: 700; margin-bottom: 14px;
+  }
+  .step h3 { margin: 0 0 6px; font-size: 18px; }
+  .step p { margin: 0; color: var(--sub); font-size: 15px; }
+  .note {
+    margin-top: 22px; background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--gold);
+    border-radius: 12px; padding: 16px 20px; color: var(--sub); font-size: 15px;
+  }
+  .note b { color: var(--ink); }
+
+  .cta { text-align: center; }
+  .cta .btn-dl { margin-top: 6px; }
+  .cta .dl-meta { color: var(--sub); margin-top: 14px; }
+  .cta .dl-meta b { color: var(--ink); }
+  .cta .dl-meta a { color: var(--indigo); }
+
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--sub); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+
+  @media (max-width: 900px) {
+    .hero-body { grid-template-columns: 1fr; padding-top: 28px; }
+    .shot { transform: none; }
+    .grid, .steps { grid-template-columns: 1fr 1fr; }
+    .fmt { grid-template-columns: 1fr 1fr; }
+    .nav-right a.hide-sm { display: none; }
+  }
+  @media (max-width: 600px) {
+    .grid, .steps, .fmt { grid-template-columns: 1fr; }
+    section { padding: 56px 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <span class="glow a"></span><span class="glow b"></span>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="#"><img src="logo.svg" alt=""> AceCheck</a>
+      <div class="nav-right">
+        <a class="hide-sm" href="#features" data-i18n="nav_features">Features</a>
+        <a class="hide-sm" href="#install" data-i18n="nav_install">Install</a>
+        <a class="hide-sm" id="nav-releases" href="https://github.com/aceliu-bot/AceCheck/releases" data-i18n="nav_releases">All versions</a>
+        <div class="lang" role="group" aria-label="Language">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="zh" aria-pressed="false">中文</button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="hero-body">
+      <div>
+        <span class="eyebrow" data-i18n="eyebrow">Free · Windows 10 / 11</span>
+        <h1 data-i18n-html="h1">Check every asset against your <span class="hl">delivery spec</span> in seconds</h1>
+        <p class="lead" data-i18n="lead">AceCheck reads the parameters of images, audio, video and subtitles — one file or a whole folder — and tells you at a glance what passes, what fails and why.</p>
+        <div class="dl">
+          <a class="btn-dl js-dl" href="https://github.com/aceliu-bot/AceCheck/releases/latest">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>
+            <span data-i18n="btn">Download for Windows</span>
+          </a>
+          <div class="dl-meta js-meta" data-i18n="meta_loading">Checking the latest version…</div>
+        </div>
+        <div class="req" data-i18n="req">Full package with everything included · no admin rights needed · English &amp; 中文 interface</div>
+      </div>
+      <div class="shot"><img id="shot" src="shot_en.jpg" width="1200" height="743" alt="AceCheck main window"></div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 data-i18n="f_title">Built for people who ship media every day</h2>
+      <p data-i18n="f_sub">Stop opening files one by one. Drop them in and get a clear verdict for each.</p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5 12 16l2.5-2.5"/></svg></div>
+        <h3 data-i18n="f1_t">Batch inspection</h3>
+        <p data-i18n="f1_d">Drag in files or whole folders (sub-folders included). Every file is checked the moment it is added.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></div>
+        <h3 data-i18n="f2_t">Your own standards</h3>
+        <p data-i18n="f2_d">Define rules such as format, resolution, aspect ratio, frame rate, bitrate or file size, and compare every file against them.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+        <h3 data-i18n="f3_t">CMS spec built in</h3>
+        <p data-i18n="f3_d">Comes with the CMS material spec for drama videos, covers, posters and subtitles, plus 9:16 and 16:9 presets.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+        <h3 data-i18n="f4_t">Accurate video analysis</h3>
+        <p data-i18n="f4_d">Uses the bundled FFprobe engine to read constant vs. variable frame rate, separate video and audio bitrates, codecs and more.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h8"/></svg></div>
+        <h3 data-i18n="f5_t">Clear reports</h3>
+        <p data-i18n="f5_d">See each issue in plain words, rule by rule, and export the whole list as a CSV report that opens in Excel.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></div>
+        <h3 data-i18n="f6_t">Always up to date</h3>
+        <p data-i18n="f6_d">When a new version is out, one click in the app downloads a small update and installs it for you.</p>
+      </div>
+    </div>
+    <div class="result">
+      <span class="pill p" data-i18n="r_pass">✓ Pass</span>
+      <span class="pill f" data-i18n="r_fail">✗ Fail</span>
+      <span class="pill a" data-i18n="r_adv">Pass · below recommendation</span>
+      <span class="pill r" data-i18n="r_rev">Needs review</span>
+    </div>
+  </div>
+</section>
+
+<section class="formats">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 data-i18n="fm_title">Supported files</h2>
+      <p data-i18n="fm_sub">All the parameters you need, read in one place.</p>
+    </div>
+    <div class="fmt">
+      <div><h4 data-i18n="fm_v">Video</h4><div class="ext">MP4 MOV MKV AVI WMV FLV WEBM</div><div class="par" data-i18n="fm_vp">Resolution, aspect ratio, duration, frame rate &amp; mode, video/audio bitrate, codecs, sample rate</div></div>
+      <div><h4 data-i18n="fm_i">Image</h4><div class="ext">JPG PNG WEBP GIF BMP TIFF</div><div class="par" data-i18n="fm_ip">Resolution, aspect ratio, orientation, DPI, bit depth, file size</div></div>
+      <div><h4 data-i18n="fm_a">Audio</h4><div class="ext">MP3 WAV AAC M4A FLAC WMA OGG</div><div class="par" data-i18n="fm_ap">Duration, bitrate, codec, audio sample rate, channels</div></div>
+      <div><h4 data-i18n="fm_s">Subtitle</h4><div class="ext">SRT VTT ASS</div><div class="par" data-i18n="fm_sp">Text encoding, number of cues, duration, file size</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2 data-i18n="in_title">Install in three steps</h2>
+      <p data-i18n="in_sub">No admin rights required. Installs for the current user only.</p>
+    </div>
+    <div class="steps">
+      <div class="step"><h3 data-i18n="s1_t">Download</h3><p data-i18n="s1_d">Click the download button to get the full package (a .zip file of about 53 MB).</p></div>
+      <div class="step"><h3 data-i18n="s2_t">Extract</h3><p data-i18n="s2_d">Right-click the zip and choose “Extract All”. Please extract the whole folder — don't run it from inside the zip.</p></div>
+      <div class="step"><h3 data-i18n="s3_t">Run Setup.exe</h3><p data-i18n="s3_d">Open the folder and double-click Setup.exe (green icon). AceCheck appears on your desktop and in the Start menu.</p></div>
+    </div>
+    <div class="note" data-i18n-html="note"><b>If Windows shows “Windows protected your PC”:</b> click “More info”, then “Run anyway”. This appears because the app is not code-signed. To remove AceCheck, use Uninstall.exe (red icon) or Windows Settings › Apps.</div>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="wrap">
+    <div class="sec-head" style="margin-bottom:22px">
+      <h2 data-i18n="cta_t">Ready to check your files?</h2>
+    </div>
+    <a class="btn-dl js-dl" href="https://github.com/aceliu-bot/AceCheck/releases/latest">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>
+      <span data-i18n="btn">Download for Windows</span>
+    </a>
+    <div class="dl-meta js-meta" data-i18n="meta_loading">Checking the latest version…</div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>© AceCheck · <span data-i18n="by">Made by</span> Ace · <a href="mailto:shuang.liu@transsion.com">shuang.liu@transsion.com</a> · <a href="mailto:Duals@163.com">Duals@163.com</a></div>
+    <div data-i18n="ff">Video analysis powered by FFprobe (FFmpeg, LGPL)</div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var REPO = "aceliu-bot/AceCheck";
+  var RELEASES = "https://github.com/" + REPO + "/releases";
+
+  var T = {
+    en: {
+      nav_features: "Features", nav_install: "Install", nav_releases: "All versions",
+      eyebrow: "Free · Windows 10 / 11",
+      h1: 'Check every asset against your <span class="hl">delivery spec</span> in seconds',
+      lead: "AceCheck reads the parameters of images, audio, video and subtitles — one file or a whole folder — and tells you at a glance what passes, what fails and why.",
+      btn: "Download for Windows",
+      meta_loading: "Checking the latest version…",
+      meta: "Latest version <b>v{v}</b> · {size} MB · released {date}",
+      meta_fail: 'Opens the <a href="' + RELEASES + '/latest">latest release on GitHub</a> — download the file named AceCheck_v….zip (not “_update”).',
+      req: "Full package with everything included · no admin rights needed · English & 中文 interface",
+      f_title: "Built for people who ship media every day",
+      f_sub: "Stop opening files one by one. Drop them in and get a clear verdict for each.",
+      f1_t: "Batch inspection", f1_d: "Drag in files or whole folders (sub-folders included). Every file is checked the moment it is added.",
+      f2_t: "Your own standards", f2_d: "Define rules such as format, resolution, aspect ratio, frame rate, bitrate or file size, and compare every file against them.",
+      f3_t: "CMS spec built in", f3_d: "Comes with the CMS material spec for drama videos, covers, posters and subtitles, plus 9:16 and 16:9 presets.",
+      f4_t: "Accurate video analysis", f4_d: "Uses the bundled FFprobe engine to read constant vs. variable frame rate, separate video and audio bitrates, codecs and more.",
+      f5_t: "Clear reports", f5_d: "See each issue in plain words, rule by rule, and export the whole list as a CSV report that opens in Excel.",
+      f6_t: "Always up to date", f6_d: "When a new version is out, one click in the app downloads a small update and installs it for you.",
+      r_pass: "✓ Pass", r_fail: "✗ Fail", r_adv: "Pass · below recommendation", r_rev: "Needs review",
+      fm_title: "Supported files", fm_sub: "All the parameters you need, read in one place.",
+      fm_v: "Video", fm_vp: "Resolution, aspect ratio, duration, frame rate & mode, video/audio bitrate, codecs, sample rate",
+      fm_i: "Image", fm_ip: "Resolution, aspect ratio, orientation, DPI, bit depth, file size",
+      fm_a: "Audio", fm_ap: "Duration, bitrate, codec, audio sample rate, channels",
+      fm_s: "Subtitle", fm_sp: "Text encoding, number of cues, duration, file size",
+      in_title: "Install in three steps", in_sub: "No admin rights required. Installs for the current user only.",
+      s1_t: "Download", s1_d: "Click the download button to get the full package (a .zip file of about 53 MB).",
+      s2_t: "Extract", s2_d: "Right-click the zip and choose “Extract All”. Please extract the whole folder — don't run it from inside the zip.",
+      s3_t: "Run Setup.exe", s3_d: "Open the folder and double-click Setup.exe (green icon). AceCheck appears on your desktop and in the Start menu.",
+      note: "<b>If Windows shows “Windows protected your PC”:</b> click “More info”, then “Run anyway”. This appears because the app is not code-signed. To remove AceCheck, use Uninstall.exe (red icon) or Windows Settings › Apps.",
+      cta_t: "Ready to check your files?",
+      by: "Made by", ff: "Video analysis powered by FFprobe (FFmpeg, LGPL)",
+      shot: "shot_en.jpg", title: "AceCheck · Media Spec Checker for Windows"
+    },
+    zh: {
+      nav_features: "功能", nav_install: "安装", nav_releases: "所有版本",
+      eyebrow: "免费 · Windows 10 / 11",
+      h1: '几秒钟，把每个素材对照<span class="hl">交付标准</span>检查一遍',
+      lead: "AceCheck 读取图片、音频、视频和字幕的参数，单个文件或整个文件夹都可以，一眼看清哪些合格、哪些不合格、原因是什么。",
+      btn: "下载 Windows 版",
+      meta_loading: "正在获取最新版本…",
+      meta: "最新版本 <b>v{v}</b> · {size} MB · 发布于 {date}",
+      meta_fail: '将打开 <a href="' + RELEASES + '/latest">GitHub 上的最新版本页</a>，请下载名为 AceCheck_v….zip 的文件（不要选带 “_update” 的）。',
+      req: "完整安装包，所需组件全部包含 · 无需管理员权限 · 中英文界面",
+      f_title: "为每天交付素材的人而做",
+      f_sub: "不用再一个个打开文件查看。拖进来，每个文件都有清楚的结论。",
+      f1_t: "批量检查", f1_d: "拖入文件或整个文件夹（含子文件夹），添加后立即自动检查。",
+      f2_t: "自定义标准", f2_d: "设置格式、分辨率、宽高比、帧率、码率、文件大小等规则，每个文件都与之逐项比对。",
+      f3_t: "内置 CMS 标准", f3_d: "自带 CMS 物料格式标准（短剧视频、封面、海报、字幕），另有 9:16 竖版和 16:9 横版预设。",
+      f4_t: "精准的视频分析", f4_d: "内置 FFprobe 引擎，可识别恒定/可变帧率，分别读取视频和音频码率、编码等信息。",
+      f5_t: "清楚的报告", f5_d: "每条问题用直白的文字逐项说明，还能把整张列表导出为 CSV 报告，用 Excel 打开。",
+      f6_t: "随时保持最新", f6_d: "有新版本时，在软件里点一下就会下载很小的更新包并自动安装。",
+      r_pass: "✓ 合格", r_fail: "✗ 不合格", r_adv: "合格 · 未达建议值", r_rev: "待确认",
+      fm_title: "支持的文件", fm_sub: "需要的参数，一处看全。",
+      fm_v: "视频", fm_vp: "分辨率、宽高比、时长、帧率与帧率模式、视频/音频码率、编码、音频采样率",
+      fm_i: "图片", fm_ip: "分辨率、宽高比、横竖方向、DPI、位深、文件大小",
+      fm_a: "音频", fm_ap: "时长、码率、编码、音频采样率、声道数",
+      fm_s: "字幕", fm_sp: "文本编码、字幕条数、时长、文件大小",
+      in_title: "三步完成安装", in_sub: "无需管理员权限，只为当前用户安装。",
+      s1_t: "下载", s1_d: "点击下载按钮，获取完整安装包（约 53 MB 的 .zip 文件）。",
+      s2_t: "解压", s2_d: "右键点击压缩包，选择「全部解压缩」。请解压整个文件夹，不要直接在压缩包里运行。",
+      s3_t: "运行 Setup.exe", s3_d: "打开解压后的文件夹，双击 Setup.exe（绿色图标）。安装后桌面和开始菜单会出现 AceCheck。",
+      note: "<b>如果 Windows 提示「Windows 已保护你的电脑」：</b>点「更多信息」，再点「仍要运行」。出现这个提示是因为软件没有数字签名。卸载请运行 Uninstall.exe（红色图标），或在 Windows「设置 › 应用」里卸载。",
+      cta_t: "现在就检查你的文件吧",
+      by: "作者", ff: "视频分析由 FFprobe 提供（FFmpeg，LGPL 许可）",
+      shot: "shot_zh.jpg", title: "AceCheck · Windows 物料参数检查工具"
+    }
+  };
+
+  var lang = "en";
+  try { if (localStorage.getItem("acecheck-lang") === "zh") lang = "zh"; } catch (e) {}
+  var rel = null; // latest release info
+
+  function apply() {
+    var t = T[lang];
+    document.documentElement.lang = lang;
+    document.title = t.title;
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      var k = el.getAttribute("data-i18n");
+      if (k === "meta_loading") return;
+      if (t[k] != null) el.textContent = t[k];
+    });
+    document.querySelectorAll("[data-i18n-html]").forEach(function (el) {
+      var k = el.getAttribute("data-i18n-html");
+      if (t[k] != null) el.innerHTML = t[k];
+    });
+    document.getElementById("shot").src = t.shot;
+    document.querySelectorAll(".lang button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
+    });
+    renderMeta();
+  }
+
+  function renderMeta() {
+    var t = T[lang];
+    var html;
+    if (rel === null) html = t.meta_loading;
+    else if (rel === false) html = t.meta_fail;
+    else html = t.meta.replace("{v}", rel.v).replace("{size}", rel.size).replace("{date}", rel.date);
+    document.querySelectorAll(".js-meta").forEach(function (el) { el.innerHTML = html; });
+  }
+
+  document.querySelectorAll(".lang button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      lang = b.getAttribute("data-lang");
+      try { localStorage.setItem("acecheck-lang", lang); } catch (e) {}
+      apply();
+    });
+  });
+
+  // 读取 GitHub 最新正式版，只选完整包（AceCheck_v版本.zip），排除 _update 更新包
+  fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (j) {
+      var a = (j.assets || []).filter(function (x) { return /^AceCheck_v[\d.]+\.zip$/i.test(x.name); })[0];
+      if (!a) throw new Error("no full package");
+      rel = {
+        v: String(j.tag_name || "").replace(/^[^\d]*/, ""),
+        size: (a.size / 1048576).toFixed(1),
+        date: (j.published_at || "").slice(0, 10)
+      };
+      document.querySelectorAll(".js-dl").forEach(function (el) { el.href = a.browser_download_url; });
+      renderMeta();
+    })
+    .catch(function () { rel = false; renderMeta(); });
+
+  apply();
+})();
+</script>
+</body>
+</html>
