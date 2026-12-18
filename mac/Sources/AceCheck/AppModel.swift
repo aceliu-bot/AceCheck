@@ -1,0 +1,352 @@
+import AppKit
+import Foundation
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// 主窗口的数据与操作：文件列表、解析队列、当前标准、导出、更新。
+@MainActor
+final class AppModel: ObservableObject {
+    static let shared = AppModel()
+
+    @Published var items: [MediaItem] = []
+    @Published var selection: Set<UUID> = []
+    @Published var store: StoreData
+    /// 当前标准名称；nil = 不比对，仅查看参数
+    @Published var currentName: String?
+    @Published var pending = 0
+    @Published var batchTotal = 0
+    @Published var batchDone = 0
+    @Published var update: UpdateInfo?
+    @Published var updating = false
+    @Published var showStandards = false
+    @Published var showAbout = false
+    @Published var alert: AlertMsg?
+
+    struct AlertMsg: Identifiable {
+        let id = UUID()
+        var title: String
+        var message: String
+    }
+
+    private var pathSet = Set<String>()
+    private var queue: [UUID] = []
+    private var running = 0
+    private let maxConcurrent = 3
+    private var generation: [UUID: Int] = [:]
+
+    private init() {
+        store = StandardStore.load()
+        let last = store.last
+        if let l = last, !l.isEmpty, store.standards.contains(where: { $0.name == l }) { currentName = l }
+        else if last == "" { currentName = nil }
+        else { currentName = store.standards.first?.name }
+    }
+
+    var currentStandard: Standard? {
+        guard let n = currentName else { return nil }
+        return store.standards.first { $0.name == n }
+    }
+
+    func selectStandard(_ name: String?) {
+        currentName = name
+        store.last = name ?? ""
+        StandardStore.save(store)
+        reevaluateAll()
+    }
+
+    func saveStore() {
+        StandardStore.save(store)
+        if let n = currentName, !store.standards.contains(where: { $0.name == n }) {
+            currentName = store.standards.first?.name
+            store.last = currentName ?? ""
+            StandardStore.save(store)
+        }
+        reevaluateAll()
+    }
+
+    func reevaluateAll() {
+        let s = currentStandard
+        for i in items.indices { Checker.evaluate(&items[i], s) }
+    }
+
+    // ---------------- 添加文件 ----------------
+    func openFilesPanel() {
+        let p = NSOpenPanel()
+        p.canChooseFiles = true
+        p.canChooseDirectories = true
+        p.allowsMultipleSelection = true
+        p.title = L.t("添加文件或文件夹", "Add files or folders")
+        p.prompt = L.t("添加", "Add")
+        if p.runModal() == .OK { add(p.urls) }
+    }
+
+    func openFolderPanel() {
+        let p = NSOpenPanel()
+        p.canChooseFiles = false
+        p.canChooseDirectories = true
+        p.allowsMultipleSelection = true
+        p.title = L.t("添加文件夹（含子文件夹）", "Add folders (incl. sub-folders)")
+        p.prompt = L.t("添加", "Add")
+        if p.runModal() == .OK { add(p.urls) }
+    }
+
+    private func enumFiles(_ dir: URL) -> [URL] {
+        var out: [URL] = []
+        let fm = FileManager.default
+        guard let e = fm.enumerator(at: dir, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return out }
+        for case let u as URL in e {
+            if (try? u.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true { out.append(u) }
+        }
+        return out.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+    }
+
+    func add(_ urls: [URL]) {
+        var added: [UUID] = []
+        var unsupported = 0
+        let fm = FileManager.default
+        for u in urls {
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: u.path, isDirectory: &isDir) else { continue }
+            let files = isDir.boolValue ? enumFiles(u) : [u]
+            for f in files {
+                guard MediaProbe.isSupported(f) else { if !isDir.boolValue { unsupported += 1 }; continue }
+                let full = f.standardizedFileURL.resolvingSymlinksInPath()
+                guard pathSet.insert(full.path).inserted else { continue }
+                let m = MediaItem(url: full)
+                items.append(m)
+                added.append(m.id)
+            }
+        }
+        if !added.isEmpty {
+            if pending == 0 { batchTotal = 0; batchDone = 0 }
+            if selection.isEmpty, let first = added.first { selection = [first] }
+            enqueue(added)
+        }
+        if unsupported > 0 && added.isEmpty {
+            alert = AlertMsg(title: "AceCheck",
+                             message: L.t("没有可检查的文件。支持：图片、音频、视频、字幕（如 mp4、jpg、mp3、srt）。",
+                                          "No supported files. Supported: images, audio, video and subtitles (e.g. mp4, jpg, mp3, srt)."))
+        }
+    }
+
+    private func enqueue(_ ids: [UUID]) {
+        for id in ids {
+            generation[id, default: 0] += 1
+            if let i = items.firstIndex(where: { $0.id == id }) {
+                items[i].probed = false
+                items[i].state = .pending
+                items[i].issues = ""
+            }
+        }
+        pending += ids.count
+        batchTotal += ids.count
+        queue.append(contentsOf: ids)
+        pump()
+    }
+
+    private func pump() {
+        while running < maxConcurrent, !queue.isEmpty {
+            let id = queue.removeFirst()
+            guard let item = items.first(where: { $0.id == id }) else { finishOne(); continue }
+            let gen = generation[id] ?? 0
+            running += 1
+            Task.detached(priority: .userInitiated) {
+                let result = await MediaProbe.probe(item)
+                await MainActor.run { self.probed(result, gen: gen) }
+            }
+        }
+    }
+
+    private func finishOne() {
+        pending = max(0, pending - 1)
+        batchDone += 1
+    }
+
+    private func probed(_ result: MediaItem, gen: Int) {
+        running -= 1
+        finishOne()
+        if generation[result.id] == gen, let i = items.firstIndex(where: { $0.id == result.id }) {
+            var m = result
+            Checker.evaluate(&m, currentStandard)
+            items[i] = m
+        }
+        pump()
+    }
+
+    func recheckAll() {
+        guard !items.isEmpty else { return }
+        enqueue(items.map { $0.id })
+    }
+
+    func recheck(_ ids: Set<UUID>) {
+        let list = items.filter { ids.contains($0.id) }.map { $0.id }
+        if !list.isEmpty { enqueue(list) }
+    }
+
+    func remove(_ ids: Set<UUID>) {
+        for m in items where ids.contains(m.id) {
+            pathSet.remove(m.path)
+            generation[m.id] = -1
+        }
+        let removedPending = queue.filter { ids.contains($0) }.count
+        queue.removeAll { ids.contains($0) }
+        pending = max(0, pending - removedPending)
+        batchDone += removedPending
+        items.removeAll { ids.contains($0.id) }
+        selection.subtract(ids)
+    }
+
+    func clearAll() {
+        remove(Set(items.map { $0.id }))
+        batchTotal = 0
+        batchDone = 0
+    }
+
+    func reveal(_ ids: Set<UUID>) {
+        let urls = items.filter { ids.contains($0.id) }.map { $0.url }
+        if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+    }
+
+    func copyInfo(_ ids: Set<UUID>) {
+        var lines: [String] = []
+        for m in items where ids.contains(m.id) {
+            lines.append(m.fileName + "  [" + m.state.text + "]")
+            if !m.issues.isEmpty { lines.append("  " + m.issues) }
+            for f in Fields.all where f.applies(to: m.kind) {
+                if let v = m.get(f.key) { lines.append("  " + f.name + ": " + Fields.display(f, v)) }
+            }
+            lines.append("  " + m.path)
+            lines.append("")
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
+    }
+
+    // ---------------- 统计 ----------------
+    func count(_ s: CheckState) -> Int { items.filter { $0.state == s }.count }
+
+    // ---------------- 导出 CSV ----------------
+    private static func csv(_ input: String) -> String {
+        var s = input
+        if let c = s.first, "=+-@".contains(c) { s = "'" + s }
+        if s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r") {
+            return "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        }
+        return s
+    }
+
+    func exportCSV() {
+        guard !items.isEmpty else {
+            alert = AlertMsg(title: "AceCheck", message: L.t("列表为空，没有可导出的内容。", "The list is empty — nothing to export."))
+            return
+        }
+        let p = NSSavePanel()
+        p.title = L.t("导出检查报告", "Export report")
+        p.allowedContentTypes = [UTType.commaSeparatedText]
+        let df = DateFormatter()
+        df.dateFormat = "yyyyMMdd_HHmmss"
+        p.nameFieldStringValue = L.t("AceCheck报告_", "AceCheck_Report_") + df.string(from: Date()) + ".csv"
+        guard p.runModal() == .OK, let url = p.url else { return }
+
+        let keys = ["width", "height", "aspect", "orientation", "dpi", "bitdepth", "duration", "fps", "framemode", "bitrate", "vbitrate", "abitrate",
+                    "vcodec", "acodec", "samplerate", "channels", "encoding", "cues", "size_mb"]
+        var head = ["#", L.t("文件名", "File name"), L.t("检查结果", "Result"), L.t("问题说明", "Issues"), L.t("类型", "Type"), L.t("格式", "Format")]
+        for k in keys { if let f = Fields.get(k) { head.append(f.name + (f.unit.isEmpty ? "" : "(" + f.unit + ")")) } }
+        head.append(L.t("检查标准", "Standard"))
+        head.append(L.t("文件路径", "Path"))
+        var lines = [head.map(AppModel.csv).joined(separator: ",")]
+        let std = currentStandard
+        for (i, m) in items.enumerated() {
+            let stateText = m.state.text.trimmingCharacters(in: CharacterSet(charactersIn: "✔✘⚠ "))
+            var row = [String(i + 1), m.fileName, stateText, m.issues, m.kind.name, m.ext]
+            for k in keys {
+                guard let v = m.get(k), let f = Fields.get(k) else { row.append(""); continue }
+                if k == "aspect" {
+                    let t = Fields.ratioText(v.double ?? 0)
+                    // 防止 Excel 把 9:16 当成时间
+                    row.append(t.contains(":") ? "=\"" + t + "\"" : t)
+                } else if f.kind == .text {
+                    row.append(Fields.textValue(k, v.string))
+                } else {
+                    row.append(Fields.n(((v.double ?? 0) * 1000).rounded() / 1000))
+                }
+            }
+            row.append(std?.displayName ?? "")
+            row.append(m.path)
+            lines.append(row.enumerated().map { idx, s in
+                // 宽高比公式列不再加单引号
+                (idx == 6 + 2 && s.hasPrefix("=\"")) ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : AppModel.csv(s)
+            }.joined(separator: ","))
+        }
+        let tf = DateFormatter()
+        tf.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        lines.append("")
+        lines.append(AppModel.csv("AceCheck for Mac v" + AppInfo.version + "  " + tf.string(from: Date()) + "  " + L.t("作者 ", "by ") +
+                                  AppInfo.author + " (" + AppInfo.email1 + " / " + AppInfo.email2 + ")"))
+        var data = Data([0xEF, 0xBB, 0xBF])
+        data.append(lines.joined(separator: "\r\n").data(using: .utf8) ?? Data())
+        do {
+            try data.write(to: url, options: .atomic)
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        } catch {
+            alert = AlertMsg(title: L.t("导出失败", "Export failed"), message: errText(error))
+        }
+    }
+
+    // ---------------- 在线更新 ----------------
+    func checkUpdate(manual: Bool) {
+        if let fake = ProcessInfo.processInfo.environment["ACECHECK_FAKE_UPDATE"], let v = Updater.parseVersion(fake),
+           let u = URL(string: "https://github.com/\(AppInfo.updateRepo)/releases") {
+            update = UpdateInfo(version: v, tag: "mac-v" + fake, url: u, assetName: "AceCheck_mac_v\(fake).zip", sha256: nil, size: 0, notes: "")
+            return
+        }
+        Task {
+            do {
+                let u = try await Updater.check()
+                self.update = u
+                if manual {
+                    if let u = u { self.confirmUpdate(u) }
+                    else {
+                        self.alert = AlertMsg(title: L.t("检查更新", "Check for updates"),
+                                              message: L.t("已是最新版本（v\(AppInfo.version)）。", "You're up to date (v\(AppInfo.version))."))
+                    }
+                }
+            } catch {
+                if manual {
+                    self.alert = AlertMsg(title: L.t("检查更新", "Check for updates"),
+                                          message: L.t("无法检查更新：", "Couldn't check for updates: ") + errText(error))
+                }
+            }
+        }
+    }
+
+    func confirmUpdate(_ u: UpdateInfo) {
+        let a = NSAlert()
+        a.messageText = L.t("发现新版本 v\(u.versionText)", "Version \(u.versionText) is available")
+        var info = L.t("当前版本 v\(AppInfo.version)。", "You have v\(AppInfo.version).")
+        if !u.notes.isEmpty { info += "\n\n" + String(u.notes.prefix(800)) }
+        if !Updater.canReplaceSelf {
+            info += "\n\n" + L.t("AceCheck 当前不在可写的位置运行（例如直接在「下载」里打开）。请先把 AceCheck 拖到「应用程序」文件夹再更新；或点「下载」手动替换。",
+                                 "AceCheck isn't running from a writable location (e.g. straight from Downloads). Move it to Applications first, or click Download and replace it manually.")
+        }
+        a.informativeText = info
+        a.addButton(withTitle: Updater.canReplaceSelf ? L.t("立即更新", "Update now") : L.t("下载", "Download"))
+        a.addButton(withTitle: L.t("以后再说", "Later"))
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        if !Updater.canReplaceSelf {
+            NSWorkspace.shared.open(u.url)
+            return
+        }
+        updating = true
+        Task {
+            do {
+                let app = try await Updater.download(u)
+                try Updater.launchReplacer(newApp: app)
+                NSApp.terminate(nil)
+            } catch {
+                self.updating = false
+                self.alert = AlertMsg(title: L.t("更新失败", "Update failed"), message: errText(error))
+            }
+        }
+    }
+}

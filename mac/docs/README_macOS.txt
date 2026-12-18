@@ -1,0 +1,43 @@
+AceCheck for Mac - media spec checker for images, audio, video & subtitles
+Author: Ace (shuang.liu@transsion.com, Duals@163.com)
+
+REQUIREMENTS
+macOS 13 Ventura or later. Works on Apple silicon and Intel Macs.
+
+INSTALL
+1. Double-click AceCheck_mac_v<version>.zip to unzip it.
+2. Drag AceCheck (AceCheck.app) into your Applications folder.
+3. First launch: the app is not notarized by Apple, so macOS warns that it can't verify the developer.
+   - In Applications, right-click (or Control-click) AceCheck > Open > Open.
+   - If there is no Open button (macOS 15 and later): double-click once and click Done, then go to
+     System Settings > Privacy & Security, scroll down to AceCheck and click "Open Anyway".
+   After that it opens normally.
+
+USE
+- Click + to add files, or the folder button to add whole folders (sub-folders included).
+  You can also drag files/folders into the window or onto the Dock icon.
+- Files are checked as soon as they are added. Pick the check standard from the toolbar menu
+  (default: CMS Material Spec); changing it re-checks everything.
+- Select a file to see rule-by-rule results and all parameters on the right. Right-click for more.
+- "Export report" saves a CSV file (opens in Excel / Numbers).
+- The gear menu has Standards, Re-check all, Clear list, Check for updates and About.
+- The 中文 / EN button switches the interface language.
+
+MEDIA ENGINE
+AceCheck uses macOS AVFoundation by default (MP4, MOV, M4V, M4A, MP3, WAV, AAC, AIFF, FLAC ...).
+For MKV, WebM, AVI, WMV, FLV, OGG etc. install ffmpeg with Homebrew (brew install ffmpeg) and
+reopen AceCheck - it then uses ffprobe automatically, giving the same results as the Windows version.
+
+STANDARDS
+Same as the Windows version. Presets can only be "saved as new". Standards can be imported/exported
+as .json and shared between the Windows and Mac versions.
+Stored in ~/Library/Application Support/AceCheck/standards.json
+
+UPDATES
+AceCheck checks for updates at launch. When one is available, a blue "Update to v..." button appears
+at the bottom right; one click downloads it, replaces the app and reopens it.
+(Keep AceCheck in Applications - it can't replace itself when opened straight from Downloads.)
+
+UNINSTALL
+Quit AceCheck and drag it from Applications to the Trash. To remove settings as well, delete
+~/Library/Application Support/AceCheck.

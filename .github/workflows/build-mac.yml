@@ -1,0 +1,41 @@
+# 用 GitHub 免费的 macOS 构建机编译 AceCheck for Mac。
+# - 手动运行（Actions → Build macOS → Run workflow）：只编译，产物在本次运行页面的 Artifacts 里，用于测试。
+# - 发布 tag 以 mac-v 开头的 Release（如 mac-v1.0.0）：自动编译，并把 AceCheck_mac_v1.0.0.zip 上传到该 Release。
+#   Windows 版的 Release 用 win-v 开头的 tag（如 win-v1.3.0），不会触发这里的编译。
+name: Build macOS
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'mac-v')
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            TAG="${{ github.event.release.tag_name }}"
+            VER="${TAG#mac-v}"
+          else
+            VER="$(tr -d '[:space:]' < mac/VERSION)"
+          fi
+          bash mac/build_mac.sh "$VER" "$(date +%Y-%m-%d)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AceCheck-mac
+          path: mac/dist/*.zip
+
+      - name: Upload to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" mac/dist/*.zip --clobber --repo "${{ github.repository }}"

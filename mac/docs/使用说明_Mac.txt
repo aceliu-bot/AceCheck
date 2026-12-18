@@ -1,0 +1,39 @@
+AceCheck for Mac —— 图片 · 音频 · 视频 · 字幕 物料参数检查与标准比对
+作者：Ace（shuang.liu@transsion.com，Duals@163.com）
+
+【系统要求】
+macOS 13 Ventura 或更新版本；Apple 芯片（M 系列）和 Intel 芯片的 Mac 都可以用。
+
+【安装】
+1. 双击下载的 AceCheck_mac_v版本.zip，会解压出一个文件夹。
+2. 把里面的 AceCheck（AceCheck.app）拖进「应用程序」文件夹。
+3. 第一次打开：软件没有经过苹果公证，macOS 会提示「无法验证开发者」或「Apple 无法检查其是否包含恶意软件」。
+   - 在「应用程序」里右键（或按住 Control 点按）AceCheck → 选「打开」→ 再点「打开」；
+   - 如果没有「打开」按钮（macOS 15 及以后）：先双击一次，出现提示后点「完成」，
+     再到「系统设置 → 隐私与安全性」，在页面下方找到 AceCheck，点「仍要打开」，输入开机密码确认。
+   之后就可以像普通软件一样双击打开。
+
+【使用】
+- 点工具栏「＋」添加文件，或「文件夹」按钮添加整个文件夹（含子文件夹）；也可以直接把文件/文件夹拖进窗口或拖到 Dock 图标上。
+- 添加后自动检查。工具栏中间的下拉菜单选择检查标准（默认「CMS 物料格式标准」），切换标准会自动重新检查。
+- 点列表中的文件，右侧显示逐条比对结果和全部参数。右键可在访达中显示、复制参数、重新解析、移除。
+- 「导出报告」生成 CSV 表格（可用 Excel / Numbers 打开）。
+- 齿轮菜单：标准管理、重新检查全部、清空列表、检查更新、关于。
+- 工具栏「中文 / EN」按钮切换界面语言（首次默认英文，会记住选择）。
+
+【音视频解析】
+默认使用 macOS 自带的 AVFoundation，可解析 MP4、MOV、M4V、M4A、MP3、WAV、AAC、AIFF、FLAC 等。
+MKV、WebM、AVI、WMV、FLV、OGG 等格式需要 ffprobe：安装 Homebrew 后在「终端」运行 brew install ffmpeg，
+重新打开 AceCheck 即会自动使用 ffprobe（与 Windows 版结果一致）。「关于」窗口里会显示当前使用的解析方式。
+
+【标准管理】
+与 Windows 版相同：预设标准只能「另存为新标准」；可新建、复制、删除、导入/导出（.json，Windows 版和 Mac 版可以互相导入）。
+标准保存在：~/Library/Application Support/AceCheck/standards.json
+
+【更新】
+启动后会自动检查新版本，有新版本时状态栏右下角出现蓝色「更新到最新版」按钮，点一下即可下载并自动替换、重新打开。
+（请把 AceCheck 放在「应用程序」文件夹里运行，直接在「下载」里打开时无法自动替换。）
+也可以从齿轮菜单或菜单栏「AceCheck → 检查更新…」手动检查。
+
+【卸载】
+退出 AceCheck，把「应用程序」里的 AceCheck 拖到废纸篓。如需同时删除设置，删除 ~/Library/Application Support/AceCheck 文件夹。
