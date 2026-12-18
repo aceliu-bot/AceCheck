@@ -58,11 +58,14 @@ jobs:
           cat > notes.md <<EOF
           **AceCheck for Mac v$VER**
 
-          - macOS 13 or later, Apple silicon & Intel / 需要 macOS 13 及以上，支持 Apple 芯片和 Intel 芯片
-          - Download \`AceCheck_mac_v$VER.zip\`, unzip and drag AceCheck to Applications. First launch: right-click › Open (macOS 15+: System Settings › Privacy & Security › Open Anyway).
-          - 下载解压后把 AceCheck 拖到「应用程序」。第一次打开请右键 › 打开（macOS 15 及以后：「系统设置 › 隐私与安全性」点「仍要打开」）。
-          - Already installed? AceCheck updates itself — click the blue update button at the bottom right. / 已安装的用户：点软件右下角蓝色的更新按钮即可自动更新。
+          - macOS 13 or later, Apple silicon & Intel
+          - Download \`AceCheck_mac_v$VER.zip\`, unzip and drag AceCheck to Applications. First launch: right-click > Open (macOS 15+: System Settings > Privacy & Security > Open Anyway).
+          - Already installed? AceCheck updates itself - click the blue update button at the bottom right.
+
+          Chinese instructions: see the download page https://aceliu-bot.github.io/AceCheck/
           EOF
+          # 发布说明必须是纯英文 ASCII：Windows v1.3.0 及更早版本的更新器按 GBK 解码，中文会让更新检查失败
+          if LC_ALL=C grep -q '[^ -~]' notes.md; then echo "发布说明含非 ASCII 字符"; exit 1; fi
           gh release create "mac-v$VER" "mac/dist/AceCheck_mac_v$VER.zip" \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "AceCheck for Mac v$VER" --notes-file notes.md --latest=false
