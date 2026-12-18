@@ -250,6 +250,16 @@ struct StatusBar: View {
                 .buttonStyle(.borderedProminent)
                 .tint(Palette.tip)
                 .controlSize(.small)
+            } else {
+                // 没有新版本时：常规颜色的「检查更新」，点击手动检查（有新版会弹出升级确认）
+                Button { model.checkUpdate(manual: true) } label: {
+                    Text(model.checkingUpdate ? L.t("正在检查…", "Checking…") : L.t("检查更新", "Check for updates"))
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+                .disabled(model.checkingUpdate)
+                .help(L.t("检查是否有新版本", "Check for a newer version"))
+                Text("·").foregroundColor(.secondary)
             }
             Button { model.showAbout = true } label: {
                 Text("v\(AppInfo.version)" + (AppInfo.releaseDate.isEmpty ? "" : L.t(" · 发布于 ", " · released ") + AppInfo.releaseDate) +

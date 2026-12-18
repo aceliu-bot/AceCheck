@@ -18,6 +18,8 @@ final class AppModel: ObservableObject {
     @Published var batchDone = 0
     @Published var update: UpdateInfo?
     @Published var updating = false
+    /// 手动检查更新进行中（状态栏「检查更新」显示为「正在检查…」）
+    @Published var checkingUpdate = false
     @Published var showStandards = false
     @Published var showAbout = false
     @Published var alert: AlertMsg?
@@ -300,7 +302,12 @@ final class AppModel: ObservableObject {
             update = UpdateInfo(version: v, tag: "mac-v" + fake, url: u, assetName: "AceCheck_mac_v\(fake).zip", sha256: nil, size: 0, notes: "")
             return
         }
+        if manual {
+            if checkingUpdate { return }
+            checkingUpdate = true
+        }
         Task {
+            defer { if manual { self.checkingUpdate = false } }
             do {
                 let u = try await Updater.check()
                 self.update = u
