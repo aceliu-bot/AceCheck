@@ -609,7 +609,8 @@ struct Preset {
 }
 
 enum Presets {
-    static let version = 2
+    /// 2：首版预设；3：CMS 预设视频编码改为 H.264/H.265 均合格（2026-12-19）
+    static let version = 3
 
     static let all: [Preset] = [
         Preset(id: "cms", nameZh: "CMS 物料格式标准", nameEn: "CMS Material Spec",
@@ -618,7 +619,7 @@ enum Presets {
                rules: {
                    [
                        Rule("video", "format", Ops.eq, "mp4"),
-                       Rule("video", "vcodec", Ops.eq, "H.264"),
+                       Rule("video", "vcodec", Ops.inList, "H.264,H.265"),
                        Rule("video", "aspect", Ops.eq, "9:16"),
                        Rule("video", "width", Ops.ge, "720"),
                        Rule("video", "height", Ops.ge, "1280"),
@@ -738,10 +739,25 @@ enum StandardStore {
                 if normalize(&d.standards[i].rules[j]) { changed = true }
             }
         }
-        if d.presetVersion < Presets.version {
+        if d.presetVersion < 2 {
             for p in Presets.all where !d.standards.contains(where: { $0.presetId == p.id }) {
                 if p.id == "cms" { d.standards.insert(p.create(), at: 0) } else { d.standards.append(p.create()) }
             }
+        }
+        if d.presetVersion < 3 {
+            // CMS 预设：视频编码「等于 H.264」→「属于其一 H.264,H.265」（预设不能被用户覆盖，只改仍是旧默认值的那条）
+            for i in d.standards.indices where d.standards[i].presetId == "cms" {
+                for j in d.standards[i].rules.indices {
+                    let r = d.standards[i].rules[j]
+                    if r.kind == "video" && r.field == "vcodec" && r.op == Ops.eq &&
+                        r.value.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare("H.264") == .orderedSame {
+                        d.standards[i].rules[j].op = Ops.inList
+                        d.standards[i].rules[j].value = "H.264,H.265"
+                    }
+                }
+            }
+        }
+        if d.presetVersion < Presets.version {
             d.presetVersion = Presets.version
             changed = true
         }
