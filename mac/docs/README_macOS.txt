@@ -17,7 +17,7 @@ USE
 - Click + to add files, or the folder button to add whole folders (sub-folders included).
   You can also drag files/folders into the window or onto the Dock icon.
 - Files are checked as soon as they are added. Pick the check standard from the toolbar menu
-  (default: CMS Material Spec); changing it re-checks everything.
+  (default: CMS Material Acceptance Standard); changing it re-checks everything.
 - Select a file to see rule-by-rule results and all parameters on the right. Right-click for more.
 - "Export report" saves a CSV file (opens in Excel / Numbers).
 - The gear menu has Standards, Re-check all, Clear list, Check for updates and About.
@@ -31,6 +31,10 @@ reopen AceCheck - it then uses ffprobe automatically, giving the same results as
 STANDARDS
 Same as the Windows version. Presets can only be "saved as new". Standards can be imported/exported
 as .json and shared between the Windows and Mac versions.
+Rules can only be changed after clicking "Edit". In view mode, right-click a rule to copy its value, the row
+or all rules (pastes into Excel). "Download" saves the standard as Excel / PDF / CSV / HTML / PNG.
+Each standard has a version (e.g. V2.1) shown in the list and in downloaded titles and file names, so it
+can be kept in step with CMS. Raise it when you change the rules; built-in presets update automatically.
 Stored in ~/Library/Application Support/AceCheck/standards.json
 
 UPDATES

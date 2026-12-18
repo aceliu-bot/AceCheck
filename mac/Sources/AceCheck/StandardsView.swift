@@ -65,8 +65,11 @@ struct StandardsView: View {
                         Image(systemName: s.isPreset ? "lock.doc" : "doc.text")
                             .foregroundColor(s.isPreset ? Palette.primary : .secondary)
                         Text(s.displayName).lineLimit(1)
+                        Spacer(minLength: 2)
+                        if !s.version.isEmpty {
+                            Text(s.version).font(.system(size: 10, weight: .semibold)).foregroundColor(.secondary)
+                        }
                         if s.name == model.currentName {
-                            Spacer()
                             Image(systemName: "checkmark").foregroundColor(Palette.pass).font(.system(size: 11, weight: .bold))
                         }
                     }
@@ -156,6 +159,15 @@ struct StandardsView: View {
                     Button(L.t("另存为新标准", "Save as new")) { save(asNew: true) }.fixedSize()
                     Button(L.t("取消编辑", "Cancel")) { _ = confirmDiscard(force: true) }.fixedSize()
                 }
+                HStack(spacing: 8) {
+                    Text(L.t("版本", "Version")).font(.system(size: 12, weight: .semibold))
+                    TextField("V1.0", text: $draft.version)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 100)
+                    Text(L.t("用于与 CMS 等系统的标准版本对齐；修改规则后请升级版本号（如 V2.1 → V2.2）",
+                             "Keeps this standard in step with CMS and other systems; raise it whenever the rules change (e.g. V2.1 → V2.2)"))
+                        .font(.system(size: 11)).foregroundColor(.secondary).lineLimit(2)
+                }
                 TextField(L.t("说明（可选）", "Description (optional)"), text: $draft.description)
                     .textFieldStyle(.roundedBorder)
             }
@@ -164,6 +176,11 @@ struct StandardsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(s.displayName).font(.system(size: 17, weight: .semibold)).textSelection(.enabled)
+                        if !s.version.isEmpty {
+                            Text(s.version).font(.system(size: 11, weight: .bold)).textSelection(.enabled)
+                                .padding(.horizontal, 7).padding(.vertical, 1)
+                                .background(Capsule().fill(Palette.primary)).foregroundColor(.white)
+                        }
                         if s.isPreset {
                             Text(L.t("预设", "Preset")).font(.system(size: 10.5, weight: .semibold))
                                 .padding(.horizontal, 6).padding(.vertical, 1)
@@ -178,6 +195,14 @@ struct StandardsView: View {
                 if s.name != model.currentName {
                     Button(L.t("设为当前标准", "Use this standard")) { model.selectStandard(s.name) }.fixedSize()
                 }
+                Menu {
+                    Section(L.t("下载标准为", "Download as")) {
+                        ForEach(ExportFormat.allCases) { f in
+                            Button { download(s, f) } label: { Label(f.label, systemImage: f.icon) }
+                        }
+                    }
+                } label: { Label(L.t("下载标准", "Download"), systemImage: "arrow.down.circle") }
+                .fixedSize()
                 Button { startEdit() } label: { Label(L.t("编辑", "Edit"), systemImage: "pencil") }
                     .buttonStyle(.borderedProminent).tint(Palette.primary).fixedSize()
             }
@@ -240,6 +265,12 @@ struct StandardsView: View {
                         RuleViewRow(rule: r)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 6)
+                            .contentShape(Rectangle())
+                            .contextMenu {
+                                Button(L.t("复制标准值", "Copy value")) { copyText(r.value) }
+                                Button(L.t("复制本行", "Copy row")) { copyText(RuleViewRow.cells(r).joined(separator: "\t")) }
+                                Button(L.t("复制全部规则（含表头）", "Copy all rules (with header)")) { copyAll(s) }
+                            }
                         Divider()
                     }
                 }
@@ -287,6 +318,7 @@ struct StandardsView: View {
     func newStandard() {
         var s = Standard()
         s.name = uniqueName(L.t("新标准", "New standard"))
+        s.version = "V1.0"
         draft = s
         draftIsNew = true
         editing = true
@@ -329,6 +361,7 @@ struct StandardsView: View {
             s.presetId = nil
         }
         s.name = s.name.trimmingCharacters(in: .whitespaces)
+        s.version = Standard.normVersion(s.version)
         if let err = validateDraft(name: s.name, excluding: (asNew || draftIsNew) ? nil : s.id) {
             showError(err)
             return
@@ -348,6 +381,43 @@ struct StandardsView: View {
         selectedID = s.id
         editing = false
         draftIsNew = false
+    }
+
+    // ---------------- 复制 / 下载 ----------------
+    func copyText(_ s: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(s, forType: .string)
+    }
+
+    func copyAll(_ s: Standard) {
+        var lines = [RuleViewRow.header.joined(separator: "\t")]
+        for r in s.rules { lines.append(RuleViewRow.cells(r).joined(separator: "\t")) }
+        copyText(lines.joined(separator: "\n"))
+    }
+
+    func download(_ s: Standard, _ f: ExportFormat) {
+        let panel = NSSavePanel()
+        panel.title = L.t("下载标准", "Download standard")
+        panel.allowedContentTypes = [f.utType]
+        panel.nameFieldStringValue = StandardExport.fileBase(s) + "." + f.ext
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try StandardExport.save(s, f, to: url)
+        } catch {
+            showError(L.t("下载失败：", "Download failed: ") + errText(error))
+            return
+        }
+        let a = NSAlert()
+        a.messageText = L.t("已保存：", "Saved: ") + url.lastPathComponent
+        a.informativeText = L.t("要现在打开吗？", "Open it now?")
+        a.addButton(withTitle: L.t("打开", "Open"))
+        a.addButton(withTitle: L.t("在 Finder 中显示", "Show in Finder"))
+        a.addButton(withTitle: L.t("关闭", "Close"))
+        switch a.runModal() {
+        case .alertFirstButtonReturn: NSWorkspace.shared.open(url)
+        case .alertSecondButtonReturn: NSWorkspace.shared.activateFileViewerSelecting([url])
+        default: break
+        }
     }
 
     func addRule() {
@@ -409,6 +479,8 @@ struct StandardsView: View {
             if list.isEmpty { showError(L.t("文件里没有标准。", "No standards found in the file.")); return }
             var lastID: UUID?
             for var s in list {
+                // 版本号与本程序内置预设不同 → 当作普通标准，避免加载时被内置规则覆盖
+                if let p = s.preset, p.ver != s.version { s.presetId = nil }
                 s.name = uniqueName(s.name)
                 model.store.standards.append(s)
                 lastID = s.id
@@ -477,6 +549,17 @@ enum Col {
 /// 只读规则行
 struct RuleViewRow: View {
     let rule: Rule
+
+    /// 复制用：表头与单元格（制表符分隔后可直接粘贴到 Excel）
+    static var header: [String] {
+        [L.t("启用", "Enabled"), L.t("媒体类型", "Media"), L.t("参数", "Field"), L.t("条件", "Condition"),
+         L.t("标准值", "Value"), L.t("级别", "Level"), L.t("适用条件", "When")]
+    }
+
+    static func cells(_ r: Rule) -> [String] {
+        [r.enabled ? L.t("是", "Yes") : L.t("否", "No"), MediaKind.from(key: r.kind).name, Fields.get(r.field)?.name ?? r.field,
+         Ops.name(r.op), r.value, Ops.levelName(r.level), Checker.condDisplay(r.when)]
+    }
 
     var body: some View {
         let f = Fields.get(rule.field)

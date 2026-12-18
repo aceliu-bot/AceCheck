@@ -197,10 +197,12 @@ struct Standard: Codable, Identifiable, Equatable {
     var name: String = ""
     var description: String = ""
     var presetId: String?
+    /// 标准版本号（如 V2.1），用于与 CMS 等外部系统对齐
+    var version: String = ""
     var rules: [Rule] = []
 
     enum CodingKeys: String, CodingKey {
-        case name = "Name", description = "Description", presetId = "PresetId", rules = "Rules"
+        case name = "Name", description = "Description", presetId = "PresetId", version = "Version", rules = "Rules"
     }
 
     init() {}
@@ -210,6 +212,7 @@ struct Standard: Codable, Identifiable, Equatable {
         name = (try? c.decode(String.self, forKey: .name)) ?? ""
         description = (try? c.decode(String.self, forKey: .description)) ?? ""
         presetId = try? c.decode(String.self, forKey: .presetId)
+        version = (try? c.decode(String.self, forKey: .version)) ?? ""
         rules = (try? c.decode([Rule].self, forKey: .rules)) ?? []
     }
 
@@ -218,14 +221,30 @@ struct Standard: Codable, Identifiable, Equatable {
         try c.encode(name, forKey: .name)
         try c.encode(description, forKey: .description)
         try c.encode(presetId, forKey: .presetId)
+        try c.encode(version, forKey: .version)
         try c.encode(rules, forKey: .rules)
+    }
+
+    /// 名称 + 版本，如「CMS物料允收标准 V2.1」
+    var titleWithVersion: String {
+        let v = version.trimmingCharacters(in: .whitespaces)
+        return v.isEmpty ? displayName : displayName + " " + v
+    }
+
+    /// 规范版本号：去空格、补 V 前缀
+    static func normVersion(_ s: String) -> String {
+        var v = s.trimmingCharacters(in: .whitespaces)
+        if v.isEmpty { return "" }
+        if v.hasPrefix("v") { v = "V" + v.dropFirst() }
+        if let f = v.first, f.isNumber { v = "V" + v }
+        return v
     }
 
     var preset: Preset? { Presets.find(presetId) }
     var isPreset: Bool { preset != nil }
 
     var displayName: String {
-        if let p = preset, name == p.nameZh || name == p.nameEn { return L.t(p.nameZh, p.nameEn) }
+        if let p = preset, name == p.nameZh || name == p.nameEn || Presets.renamed[name] != nil { return L.t(p.nameZh, p.nameEn) }
         return name.isEmpty ? L.t("（未命名）", "(Untitled)") : name
     }
 
@@ -235,7 +254,7 @@ struct Standard: Codable, Identifiable, Equatable {
     }
 
     static func == (a: Standard, b: Standard) -> Bool {
-        a.name == b.name && a.description == b.description && a.presetId == b.presetId && a.rules == b.rules
+        a.name == b.name && a.description == b.description && a.presetId == b.presetId && a.version == b.version && a.rules == b.rules
     }
 }
 
@@ -594,6 +613,8 @@ struct Preset {
     let descZh: String
     let descEn: String
     var oldDesc: [String] = []
+    /// 预设版本号。修改预设规则时必须同时升版本号：已有数据中版本不同的预设会自动更新为新规则
+    var ver: String = "V1.0"
     let rules: () -> [Rule]
 
     func isBuiltinDesc(_ d: String) -> Bool { d == descZh || d == descEn || oldDesc.contains(d) }
@@ -603,19 +624,28 @@ struct Preset {
         s.name = L.t(nameZh, nameEn)
         s.description = L.t(descZh, descEn)
         s.presetId = id
+        s.version = ver
         s.rules = rules()
         return s
     }
 }
 
 enum Presets {
-    /// 2：首版预设；3：CMS 预设视频编码改为 H.264/H.265 均合格（2026-12-19）
-    static let version = 3
+    /// 2：首版预设；3：CMS 预设视频编码改为 H.264/H.265 均合格（2026-12-19）；4：CMS 预设改名「CMS物料允收标准」
+    static let version = 4
+
+    /// 旧版本的预设名称 → (新中文名, 新英文名) 中对应语言的新名称
+    static let renamed: [String: String] = [
+        "CMS 物料格式标准": "CMS物料允收标准",
+        "CMS Material Spec": "CMS Material Acceptance Standard",
+    ]
 
     static let all: [Preset] = [
-        Preset(id: "cms", nameZh: "CMS 物料格式标准", nameEn: "CMS Material Spec",
-               descZh: "短剧视频、封面、海报和字幕的交付要求（2026-12-17）",
-               descEn: "Delivery spec for drama videos, covers, posters & subtitles (2026-12-17)",
+        Preset(id: "cms", nameZh: "CMS物料允收标准", nameEn: "CMS Material Acceptance Standard",
+               descZh: "短剧视频、封面、海报和字幕的交付要求",
+               descEn: "Delivery spec for drama videos, covers, posters & subtitles",
+               oldDesc: ["短剧视频、封面、海报和字幕的交付要求（2026-12-17）", "Delivery spec for drama videos, covers, posters & subtitles (2026-12-17)"],
+               ver: "V2.1", // 与 CMS 系统上的标准版本对齐（2026-12-19：CMS 原为 V2，同步为 V2.1）
                rules: {
                    [
                        Rule("video", "format", Ops.eq, "mp4"),
@@ -756,6 +786,22 @@ enum StandardStore {
                     }
                 }
             }
+        }
+        if d.presetVersion < 4 {
+            // 预设改名：仍是旧默认名称的预设改为新名称，「上次使用的标准」同步
+            for i in d.standards.indices where d.standards[i].presetId != nil {
+                guard let nn = Presets.renamed[d.standards[i].name] else { continue }
+                if d.standards.contains(where: { $0.name == nn }) { continue }
+                if d.last == d.standards[i].name { d.last = nn }
+                d.standards[i].name = nn
+            }
+        }
+        // 预设版本对齐（每次加载都检查）：版本号与内置预设不同 → 规则更新为内置规则（预设不能被用户覆盖保存）
+        for i in d.standards.indices {
+            guard let p = d.standards[i].preset, d.standards[i].version != p.ver else { continue }
+            d.standards[i].rules = p.rules()
+            d.standards[i].version = p.ver
+            changed = true
         }
         if d.presetVersion < Presets.version {
             d.presetVersion = Presets.version
