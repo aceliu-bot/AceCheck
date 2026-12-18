@@ -15,7 +15,7 @@ permissions:
 jobs:
   mac:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'mac-v')
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
