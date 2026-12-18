@@ -38,7 +38,7 @@ struct AboutView: View {
                 }
                 HStack(alignment: .top) {
                     Text(L.t("主页", "Website")).foregroundColor(.secondary).frame(width: 80, alignment: .leading)
-                    Link("github.com/" + AppInfo.updateRepo, destination: URL(string: "https://github.com/" + AppInfo.updateRepo)!)
+                    Link(AppInfo.homepage, destination: URL(string: AppInfo.homepage)!)
                 }
                 Text(MediaProbe.ffprobePath != nil
                      ? L.t("音视频解析：ffprobe（\(MediaProbe.ffprobePath!)）", "Media engine: ffprobe (\(MediaProbe.ffprobePath!))")

@@ -29,7 +29,7 @@ struct AceCheckApp: App {
     var body: some Scene {
         WindowGroup {
             MainView()
-                .frame(minWidth: 1000, minHeight: 600)
+                .frame(minWidth: 1060, minHeight: 640)
                 .id(lang.zh) // 切换语言时整窗重建
         }
         .defaultSize(width: 1280, height: 780)

@@ -9,6 +9,7 @@ enum AppInfo {
     static let email1 = "shuang.liu@transsion.com"
     static let email2 = "Duals@163.com"
     static let bundleID = "com.ace.acecheck"
+    static let homepage = "https://aceliu-bot.github.io/AceCheck/"
 
     static var version: String {
         (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0.0"

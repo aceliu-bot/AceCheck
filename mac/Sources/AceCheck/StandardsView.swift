@@ -28,7 +28,7 @@ struct StandardsView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                sidebar.frame(width: 250)
+                sidebar.frame(width: 220)
                 Divider()
                 detail.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -37,7 +37,9 @@ struct StandardsView: View {
                 Text(L.t("修改会立即保存；关闭窗口后按当前标准重新检查。", "Changes are saved immediately; files are re-checked when you close this window."))
                     .font(.system(size: 11.5))
                     .foregroundColor(.secondary)
-                Spacer()
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 8)
                 Button(L.t("完成", "Done")) {
                     if editing && !confirmDiscard() { return }
                     model.saveStore()
@@ -47,7 +49,8 @@ struct StandardsView: View {
             }
             .padding(12)
         }
-        .frame(minWidth: 1080, idealWidth: 1180, minHeight: 620, idealHeight: 700)
+        // 宽度必须小于主窗口最小宽度（1060），否则 sheet 比父窗口宽时两侧内容会被裁掉
+        .frame(minWidth: 980, idealWidth: 1100, maxWidth: .infinity, minHeight: 600, idealHeight: 700, maxHeight: .infinity)
         .onAppear {
             selectedID = standards.first(where: { $0.name == model.currentName })?.id ?? standards.first?.id
         }
@@ -72,21 +75,24 @@ struct StandardsView: View {
             }
             .disabled(editing)
             Divider()
-            VStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Button { newStandard() } label: { Label(L.t("新建", "New"), systemImage: "plus") }
                     Button { duplicate() } label: { Label(L.t("复制", "Duplicate"), systemImage: "plus.square.on.square") }
                         .disabled(selected == nil)
-                    Button { deleteSelected() } label: { Label(L.t("删除", "Delete"), systemImage: "trash") }
-                        .disabled(selected == nil)
                 }
                 HStack(spacing: 6) {
+                    Button { deleteSelected() } label: { Label(L.t("删除", "Delete"), systemImage: "trash") }
+                        .disabled(selected == nil)
                     Menu {
                         ForEach(Presets.all, id: \.id) { p in
                             let exists = standards.contains { $0.presetId == p.id }
                             Button((exists ? L.t("重置：", "Reset: ") : L.t("添加：", "Add: ")) + L.t(p.nameZh, p.nameEn)) { applyPreset(p) }
                         }
                     } label: { Label(L.t("预设", "Presets"), systemImage: "wand.and.stars") }
+                    .fixedSize()
+                }
+                HStack(spacing: 6) {
                     Menu {
                         Button(L.t("导入标准…", "Import…")) { importStandards() }
                         Divider()
@@ -94,8 +100,10 @@ struct StandardsView: View {
                             .disabled(selected == nil)
                         Button(L.t("导出全部标准…", "Export all…")) { exportStandards(standards) }
                     } label: { Label(L.t("导入/导出", "Import/Export"), systemImage: "arrow.up.arrow.down") }
+                    .fixedSize()
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .controlSize(.small)
             .labelStyle(.titleAndIcon)
             .padding(10)
@@ -115,7 +123,8 @@ struct StandardsView: View {
                              ? L.t("正在编辑预设标准：预设不能覆盖，请「另存为新标准」。", "Editing a preset: presets can't be overwritten — use “Save as new”.")
                              : L.t("编辑模式：修改后点「保存」。", "Edit mode: click “Save” when you're done."))
                             .font(.system(size: 12))
-                        Spacer()
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
                     }
                     .padding(8)
                     .background(RoundedRectangle(cornerRadius: 6).fill(Palette.warnBg))
@@ -139,11 +148,13 @@ struct StandardsView: View {
                     TextField(L.t("标准名称", "Standard name"), text: $draft.name)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 15, weight: .semibold))
+                        .frame(minWidth: 160)
                     if !draft.isPreset {
                         Button(L.t("保存", "Save")) { save(asNew: false) }.buttonStyle(.borderedProminent).tint(Palette.primary)
+                            .fixedSize()
                     }
-                    Button(L.t("另存为新标准", "Save as new")) { save(asNew: true) }
-                    Button(L.t("取消编辑", "Cancel")) { _ = confirmDiscard(force: true) }
+                    Button(L.t("另存为新标准", "Save as new")) { save(asNew: true) }.fixedSize()
+                    Button(L.t("取消编辑", "Cancel")) { _ = confirmDiscard(force: true) }.fixedSize()
                 }
                 TextField(L.t("说明（可选）", "Description (optional)"), text: $draft.description)
                     .textFieldStyle(.roundedBorder)
@@ -163,12 +174,12 @@ struct StandardsView: View {
                         Text(s.displayDescription).foregroundColor(.secondary).textSelection(.enabled)
                     }
                 }
-                Spacer()
+                Spacer(minLength: 8)
                 if s.name != model.currentName {
-                    Button(L.t("设为当前标准", "Use this standard")) { model.selectStandard(s.name) }
+                    Button(L.t("设为当前标准", "Use this standard")) { model.selectStandard(s.name) }.fixedSize()
                 }
                 Button { startEdit() } label: { Label(L.t("编辑", "Edit"), systemImage: "pencil") }
-                    .buttonStyle(.borderedProminent).tint(Palette.primary)
+                    .buttonStyle(.borderedProminent).tint(Palette.primary).fixedSize()
             }
         }
     }
@@ -189,22 +200,24 @@ struct StandardsView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .frame(maxWidth: 520)
-            Spacer()
+            Spacer(minLength: 8)
             if editing {
                 Button { addRule() } label: { Label(L.t("添加规则", "Add rule"), systemImage: "plus") }
+                    .fixedSize()
             }
         }
         // 表头
-        HStack(spacing: 8) {
-            Text("").frame(width: 22)
-            Text(L.t("类型", "Type")).frame(width: 90, alignment: .leading)
-            Text(L.t("参数", "Field")).frame(width: 150, alignment: .leading)
-            Text(L.t("条件", "Condition")).frame(width: 105, alignment: .leading)
-            Text(L.t("标准值", "Value")).frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
-            Text(L.t("级别", "Level")).frame(width: 90, alignment: .leading)
-            Text(L.t("适用条件（可选）", "Applies when (optional)")).frame(width: 190, alignment: .leading)
-            if editing { Text("").frame(width: 22) }
+        HStack(spacing: Col.gap) {
+            Text("").frame(width: Col.check)
+            Text(L.t("类型", "Type")).frame(width: Col.kind, alignment: .leading)
+            Text(L.t("参数", "Field")).frame(width: Col.field, alignment: .leading)
+            Text(L.t("条件", "Condition")).frame(width: Col.op, alignment: .leading)
+            Text(L.t("标准值", "Value")).frame(minWidth: Col.value, maxWidth: .infinity, alignment: .leading)
+            Text(L.t("级别", "Level")).frame(width: Col.level, alignment: .leading)
+            Text(L.t("适用条件（可选）", "Applies when")).frame(width: Col.when, alignment: .leading)
+            if editing { Text("").frame(width: Col.del) }
         }
+        .lineLimit(1)
         .font(.system(size: 11.5, weight: .semibold))
         .foregroundColor(.secondary)
         .padding(.horizontal, 8)
@@ -448,27 +461,44 @@ struct StandardsView: View {
     }
 }
 
+/// 规则表格列宽（表头与行共用）。总宽须能放进 980 宽的标准管理窗口。
+enum Col {
+    static let gap: CGFloat = 6
+    static let check: CGFloat = 22
+    static let kind: CGFloat = 82
+    static let field: CGFloat = 132
+    static let op: CGFloat = 92
+    static let value: CGFloat = 90
+    static let level: CGFloat = 82
+    static let when: CGFloat = 150
+    static let del: CGFloat = 22
+}
+
 /// 只读规则行
 struct RuleViewRow: View {
     let rule: Rule
 
     var body: some View {
         let f = Fields.get(rule.field)
-        HStack(spacing: 8) {
+        let value = Checker.expectText(Rule(rule.kind, rule.field, rule.op, rule.value)).replacingOccurrences(of: Ops.symbol(rule.op) + " ", with: "")
+        let when = Checker.condDisplay(rule.when)
+        HStack(spacing: Col.gap) {
             Image(systemName: rule.enabled ? "checkmark.square.fill" : "square")
                 .foregroundColor(rule.enabled ? Palette.primary : .secondary)
-                .frame(width: 22)
-            Text(MediaKind.from(key: rule.kind).name).frame(width: 90, alignment: .leading)
-            Text(f?.name ?? rule.field).frame(width: 150, alignment: .leading)
-            Text(Ops.name(rule.op)).frame(width: 105, alignment: .leading)
-            Text(Checker.expectText(Rule(rule.kind, rule.field, rule.op, rule.value)).replacingOccurrences(of: Ops.symbol(rule.op) + " ", with: ""))
-                .frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
-                .lineLimit(1)
+                .frame(width: Col.check)
+            Text(MediaKind.from(key: rule.kind).name).frame(width: Col.kind, alignment: .leading)
+            Text(f?.name ?? rule.field).frame(width: Col.field, alignment: .leading)
+            Text(Ops.name(rule.op)).frame(width: Col.op, alignment: .leading)
+            Text(value)
+                .frame(minWidth: Col.value, maxWidth: .infinity, alignment: .leading)
+                .help(value)
             Text(Ops.levelName(rule.level))
                 .foregroundColor(rule.recommended ? Palette.tip : .primary)
-                .frame(width: 90, alignment: .leading)
-            Text(Checker.condDisplay(rule.when)).foregroundColor(.secondary).frame(width: 190, alignment: .leading).lineLimit(1)
+                .frame(width: Col.level, alignment: .leading)
+            Text(when).foregroundColor(.secondary).frame(width: Col.when, alignment: .leading).help(when)
         }
+        .lineLimit(1)
+        .truncationMode(.tail)
         .font(.system(size: 12.5))
         .opacity(rule.enabled ? 1 : 0.5)
     }
@@ -483,8 +513,8 @@ struct RuleEditRow: View {
         let kind = MediaKind.from(key: rule.kind)
         let fields = Fields.forKind(kind)
         let f = Fields.get(rule.field)
-        HStack(spacing: 8) {
-            Toggle("", isOn: $rule.enabled).labelsHidden().frame(width: 22)
+        HStack(spacing: Col.gap) {
+            Toggle("", isOn: $rule.enabled).labelsHidden().frame(width: Col.check)
             Picker("", selection: Binding(get: { rule.kind }, set: { k in
                 rule.kind = k
                 let fs = Fields.forKind(MediaKind.from(key: k))
@@ -492,7 +522,7 @@ struct RuleEditRow: View {
             })) {
                 ForEach(MediaKind.ordered, id: \.self) { k in Text(k.name).tag(k.key) }
             }
-            .labelsHidden().frame(width: 90)
+            .labelsHidden().frame(width: Col.kind)
             Picker("", selection: Binding(get: { rule.field }, set: { k in
                 rule.field = k
                 if let nf = Fields.get(k) {
@@ -502,7 +532,7 @@ struct RuleEditRow: View {
             })) {
                 ForEach(fields) { fd in Text(fd.name).tag(fd.key) }
             }
-            .labelsHidden().frame(width: 150)
+            .labelsHidden().frame(width: Col.field)
             Picker("", selection: $rule.op) {
                 ForEach(Ops.all.filter { op in
                     guard let f = f else { return true }
@@ -510,22 +540,22 @@ struct RuleEditRow: View {
                     return op != Ops.contains
                 }, id: \.self) { op in Text(Ops.name(op)).tag(op) }
             }
-            .labelsHidden().frame(width: 105)
+            .labelsHidden().frame(width: Col.op)
             TextField(f?.example ?? "", text: $rule.value)
                 .textFieldStyle(.roundedBorder)
-                .frame(minWidth: 140, maxWidth: .infinity)
+                .frame(minWidth: Col.value, maxWidth: .infinity)
                 .help(f?.example ?? "")
             Picker("", selection: $rule.level) {
                 Text(Ops.levelName("required")).tag("required")
                 Text(Ops.levelName("recommended")).tag("recommended")
             }
-            .labelsHidden().frame(width: 90)
+            .labelsHidden().frame(width: Col.level)
             TextField(L.t("如 短边 ≥ 1080", "e.g. shortside >= 1080"), text: Binding(get: { rule.when ?? "" }, set: { rule.when = $0.isEmpty ? nil : $0 }))
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 190)
+                .frame(width: Col.when)
             Button(action: onDelete) { Image(systemName: "minus.circle.fill").foregroundColor(Palette.fail) }
                 .buttonStyle(.plain)
-                .frame(width: 22)
+                .frame(width: Col.del)
                 .help(L.t("删除此规则", "Delete this rule"))
         }
         .font(.system(size: 12.5))
