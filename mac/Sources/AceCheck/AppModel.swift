@@ -173,9 +173,26 @@ final class AppModel: ObservableObject {
         if generation[result.id] == gen, let i = items.firstIndex(where: { $0.id == result.id }) {
             var m = result
             Checker.evaluate(&m, currentStandard)
+            m.thumb = nil; m.thumbSource = nil; m.thumbAt = 0; m.thumbDone = !Thumbs.wanted(m.kind)
             items[i] = m
+            if Thumbs.wanted(m.kind) { startThumb(m, gen: gen) }
         }
         pump()
+    }
+
+    /// 解析完成后后台生成缩略图（Thumbs 最多 2 路），完成后只更新该文件的缩略图字段。
+    private func startThumb(_ m: MediaItem, gen: Int) {
+        let id = m.id, path = m.path, kind = m.kind, vs = m.videoStream, cs = m.coverStream, dur = m.num("duration") ?? 0
+        Task.detached(priority: .utility) {
+            let r = await Thumbs.make(path: path, kind: kind, videoStream: vs, coverStream: cs, duration: dur)
+            await MainActor.run {
+                guard self.generation[id] == gen, let i = self.items.firstIndex(where: { $0.id == id }) else { return }
+                self.items[i].thumb = r.image
+                self.items[i].thumbSource = r.source
+                self.items[i].thumbAt = r.at
+                self.items[i].thumbDone = true
+            }
+        }
     }
 
     func recheckAll() {

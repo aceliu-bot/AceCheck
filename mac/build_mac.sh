@@ -21,6 +21,18 @@ cp "$BIN_DIR/AceCheck" "$APP/Contents/MacOS/AceCheck"
 sed -e "s/__VERSION__/$VER/g" -e "s/__DATE__/$DATE/g" Info.plist > "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
+# v1.0.6 起内置精简版 ffmpeg / ffprobe（tools/ffmin 编译，通用二进制）：FFBIN 指向含 ffmpeg、ffprobe 的目录
+if [ -n "${FFBIN:-}" ] && [ -x "$FFBIN/ffmpeg" ] && [ -x "$FFBIN/ffprobe" ]; then
+  echo "==> 内置 ffmpeg / ffprobe（$FFBIN）"
+  cp "$FFBIN/ffmpeg" "$FFBIN/ffprobe" "$APP/Contents/Resources/"
+  chmod 755 "$APP/Contents/Resources/ffmpeg" "$APP/Contents/Resources/ffprobe"
+  codesign --force --sign - "$APP/Contents/Resources/ffmpeg" "$APP/Contents/Resources/ffprobe"
+  cp docs/ffmpeg-LICENSE.txt "$APP/Contents/Resources/"
+  lipo -info "$APP/Contents/Resources/ffprobe"
+else
+  echo "!! 未提供 FFBIN，本次构建不含 ffmpeg / ffprobe（缩略图不可用，音视频用 AVFoundation 解析）"
+fi
+
 echo "==> 生成图标"
 ICONSET="build/AppIcon.iconset"
 mkdir -p "$ICONSET"
@@ -40,7 +52,7 @@ echo "==> 打包 zip"
 PKG="build/AceCheck_mac_v$VER"
 mkdir -p "$PKG"
 cp -R "$APP" "$PKG/"
-cp docs/README_macOS.txt "docs/使用说明_Mac.txt" "$PKG/"
+cp docs/README_macOS.txt "docs/使用说明_Mac.txt" docs/ffmpeg-LICENSE.txt "$PKG/"
 ditto -c -k --sequesterRsrc --keepParent "$PKG" "dist/AceCheck_mac_v$VER.zip"
 ls -l dist
 echo "==> 完成：mac/dist/AceCheck_mac_v$VER.zip"

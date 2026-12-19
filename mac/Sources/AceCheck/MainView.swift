@@ -73,9 +73,14 @@ struct MainView: View {
         ZStack {
             Table(sortedItems, selection: $model.selection, sortOrder: $sortOrder) {
                 TableColumn(L.t("文件名", "File name"), value: \MediaItem.fileName) { m in
-                    Text(m.fileName).lineLimit(1).help(m.path)
+                    // v1.0.6 缩略图放在文件名前（表格已满 10 列，不另加列），规则同 CMS 审核窗口，见 Thumbs.swift
+                    HStack(spacing: 8) {
+                        ThumbView(item: m)
+                        Text(m.fileName).lineLimit(1).help(m.path)
+                    }
+                    .padding(.vertical, 2)
                 }
-                .width(min: 140, ideal: 220)
+                .width(min: 210, ideal: 290)
                 TableColumn(L.t("检查结果", "Result"), value: \MediaItem.stateRank) { m in
                     StatePill(state: m.state)
                 }

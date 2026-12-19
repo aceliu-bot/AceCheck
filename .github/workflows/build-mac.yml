@@ -41,7 +41,43 @@ jobs:
           echo "ver=$VER" >> "$GITHUB_OUTPUT"
           echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
 
+      # 精简版 ffmpeg / ffprobe（与 Windows 版同一份源码和组件清单 tools/ffmin/flags.sh），通用二进制，结果缓存
+      - name: Cache minimal FFmpeg
+        id: ffcache
+        uses: actions/cache@v4
+        with:
+          path: ffbin
+          key: ffmin-mac-989534991c-${{ hashFiles('tools/ffmin/flags.sh') }}
+
+      - name: Build minimal FFmpeg
+        if: steps.ffcache.outputs.cache-hit != 'true'
+        run: |
+          brew install nasm
+          git clone --filter=blob:none --no-checkout https://github.com/FFmpeg/FFmpeg.git ffsrc
+          (cd ffsrc && git checkout -q 989534991c && git describe --tags --long)
+          source tools/ffmin/flags.sh
+          N="$(sysctl -n hw.ncpu)"; MIN="-mmacosx-version-min=13.0"
+          mkdir ffarm && cd ffarm
+          ../ffsrc/configure --arch=arm64 --cc="clang -arch arm64" --extra-cflags="$MIN" --extra-ldflags="-arch arm64 $MIN" \
+            --extra-version=acecheck-min "${FFMIN_FLAGS[@]}" || { tail -50 ffbuild/config.log; exit 1; }
+          make -j"$N" ffmpeg ffprobe; cd ..
+          mkdir ffx64 && cd ffx64
+          ../ffsrc/configure --enable-cross-compile --target-os=darwin --arch=x86_64 --cc="clang -arch x86_64" \
+            --extra-cflags="$MIN" --extra-ldflags="-arch x86_64 $MIN" --extra-version=acecheck-min "${FFMIN_FLAGS[@]}" \
+            || { tail -50 ffbuild/config.log; exit 1; }
+          make -j"$N" ffmpeg ffprobe; cd ..
+          mkdir -p ffbin
+          for p in ffmpeg ffprobe; do lipo -create ffarm/$p ffx64/$p -output ffbin/$p; strip ffbin/$p; done
+
+      - name: Check FFmpeg
+        run: |
+          lipo -info ffbin/ffprobe ffbin/ffmpeg
+          ./ffbin/ffprobe -version | head -1
+          ./ffbin/ffmpeg -version | head -1
+
       - name: Build
+        env:
+          FFBIN: ${{ github.workspace }}/ffbin
         run: bash mac/build_mac.sh "${{ steps.v.outputs.ver }}" "$(date +%Y-%m-%d)"
 
       - uses: actions/upload-artifact@v4

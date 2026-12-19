@@ -24,9 +24,15 @@ USE
 - The 中文 / EN button switches the interface language.
 
 MEDIA ENGINE
-AceCheck uses macOS AVFoundation by default (MP4, MOV, M4V, M4A, MP3, WAV, AAC, AIFF, FLAC ...).
-For MKV, WebM, AVI, WMV, FLV, OGG etc. install ffmpeg with Homebrew (brew install ffmpeg) and
-reopen AceCheck - it then uses ffprobe automatically, giving the same results as the Windows version.
+Since v1.0.6 AceCheck ships a minimal ffprobe / ffmpeg (the same build as the Windows version, LGPL,
+see ffmpeg-LICENSE.txt). No Homebrew needed: MKV, WebM, AVI, WMV, FLV, OGG etc. are read and the results
+match the Windows version. If the bundled tools can't run, AceCheck falls back to macOS AVFoundation.
+
+THUMBNAILS (v1.0.6+)
+A thumbnail is shown before each file name, using the same rule as the CMS review window and the Windows
+version: videos use their embedded cover; otherwise the first frame in the first 10 s that isn't solid
+black / white / one color; if all of it is, the middle frame (hover to see the time). Images show a small
+preview; audio and subtitles show a format icon.
 
 STANDARDS
 Same as the Windows version. Presets can only be "saved as new". Standards can be imported/exported

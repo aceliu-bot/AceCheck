@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 enum MediaKind: String, CaseIterable {
@@ -104,6 +105,12 @@ struct MediaItem: Identifiable {
     var state: CheckState = .pending
     var results: [RuleResult] = []
     var issues: String = ""
+    // 缩略图（Thumbs.swift）：ffprobe 给出的主视频流 / 自带封面流序号，生成结果
+    var videoStream = -1, coverStream = -1
+    var thumb: NSImage? = nil
+    var thumbSource: String? = nil
+    var thumbAt: Double = 0
+    var thumbDone = false
 
     var path: String { url.path }
 

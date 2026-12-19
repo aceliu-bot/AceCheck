@@ -24,9 +24,9 @@ enum MediaProbe {
     static func isSupported(_ url: URL) -> Bool { kindOf(ext: url.pathExtension) != .unknown }
 
     static let ffprobePath: String? = {
-        var candidates: [String] = []
-        if let r = Bundle.main.resourceURL { candidates.append(r.appendingPathComponent("ffprobe").path) }
-        candidates += ["/opt/homebrew/bin/ffprobe", "/usr/local/bin/ffprobe", "/opt/local/bin/ffprobe"]
+        // v1.0.6 起 App 内置精简版 ffprobe（与 Windows 版同一份），参数结果与 Windows 一致
+        if let p = FFTools.bundled("ffprobe") { return p }
+        let candidates = ["/opt/homebrew/bin/ffprobe", "/usr/local/bin/ffprobe", "/opt/local/bin/ffprobe"]
         return candidates.first { FileManager.default.isExecutableFile(atPath: $0) }
     }()
 
@@ -37,6 +37,7 @@ enum MediaProbe {
         m.extra = []
         m.error = nil
         m.source = nil
+        m.videoStream = -1; m.coverStream = -1
         let fm = FileManager.default
         if !fm.isReadableFile(atPath: m.path) {
             m.error = Tx("文件不存在或无法访问", "File not found or not accessible")
@@ -391,9 +392,15 @@ enum MediaProbe {
         var vs: [String: Any]? = nil, aus: [String: Any]? = nil
         for d in streams {
             let type = str(d, "codec_type")
-            if type == "video" && vs == nil {
-                if let disp = d["disposition"] as? [String: Any], num(disp, "attached_pic") == 1 { continue }
+            if type == "video" {
+                let idx = num(d, "index").map { Int($0) } ?? -1
+                if let disp = d["disposition"] as? [String: Any], num(disp, "attached_pic") == 1 {
+                    if m.coverStream < 0 { m.coverStream = idx }
+                    continue
+                }
+                if vs != nil { continue }
                 vs = d
+                m.videoStream = idx
             } else if type == "audio" && aus == nil {
                 aus = d
             }

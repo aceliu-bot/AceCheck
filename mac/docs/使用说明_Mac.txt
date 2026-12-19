@@ -22,9 +22,14 @@ macOS 13 Ventura 或更新版本；Apple 芯片（M 系列）和 Intel 芯片的
 - 工具栏「中文 / EN」按钮切换界面语言（首次默认英文，会记住选择）。
 
 【音视频解析】
-默认使用 macOS 自带的 AVFoundation，可解析 MP4、MOV、M4V、M4A、MP3、WAV、AAC、AIFF、FLAC 等。
-MKV、WebM、AVI、WMV、FLV、OGG 等格式需要 ffprobe：安装 Homebrew 后在「终端」运行 brew install ffmpeg，
-重新打开 AceCheck 即会自动使用 ffprobe（与 Windows 版结果一致）。「关于」窗口里会显示当前使用的解析方式。
+v1.0.6 起 App 内置精简版 ffprobe / ffmpeg（与 Windows 版同一份，LGPL，见 ffmpeg-LICENSE.txt），
+不用再安装 Homebrew，MKV、WebM、AVI、WMV、FLV、OGG 等都能解析，参数结果与 Windows 版一致。
+内置程序万一无法运行，会自动改用 macOS 自带的 AVFoundation。「关于」窗口里会显示当前使用的解析方式。
+
+【缩略图】（v1.0.6 起）
+文件名前显示缩略图，规则与 CMS 审核窗口、Windows 版一致：视频先用自带封面；没有就取开头 10 秒内第一个
+不是纯黑 / 纯白 / 纯色的画面；10 秒内都是纯色就取中间帧（鼠标停在缩略图上可看取自第几秒）。
+图片显示原图缩略；音频、字幕显示对应格式图标。缩略图在后台生成，不影响检查速度。
 
 【标准管理】
 与 Windows 版相同：预设标准只能「另存为新标准」；可新建、复制、删除、导入/导出（.json，Windows 版和 Mac 版可以互相导入）。

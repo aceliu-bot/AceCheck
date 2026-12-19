@@ -1,0 +1,108 @@
+# 精简版 FFmpeg（ffmpeg + ffprobe）验证编译：体积 + 与完整版 ffprobe 输出是否一致 + 按 CMS 规则取缩略图。
+# 只在测试分支 ffmpeg-min 推送时运行，不发布任何东西。产物在运行页 Artifacts。
+name: FFmpeg minimal (test)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ffmpeg-min]
+
+env:
+  FF_REF: 989534991c   # 与 AceCheck 现带的 ffprobe 同一版本（n8.1.4-42-g989534991c）
+  FF_TAG: n8.1.4
+
+jobs:
+  corpus:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: ffmpeg -version | head -1 && bash tools/ffmin/make-corpus.sh corpus
+      - uses: actions/upload-artifact@v4
+        with: { name: corpus, path: corpus }
+
+  windows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y mingw-w64 nasm libz-mingw-w64-dev
+      - name: Source
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/FFmpeg/FFmpeg.git src
+          cd src && (git checkout -q "$FF_REF" || git checkout -q "$FF_TAG") && git describe --tags --long
+      - name: Build
+        run: |
+          source tools/ffmin/flags.sh
+          mkdir b && cd b
+          ../src/configure --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- --enable-cross-compile \
+            --pkg-config=false --extra-ldflags=-static --extra-version=acecheck-min "${FFMIN_FLAGS[@]}" \
+            || { tail -50 ffbuild/config.log; exit 1; }
+          make -j"$(nproc)" ffmpeg.exe ffprobe.exe
+          x86_64-w64-mingw32-strip ffmpeg.exe ffprobe.exe
+          mkdir -p ../out && cp ffmpeg.exe ffprobe.exe ../out/
+          ls -la ../out
+          echo "== DLL 依赖"; x86_64-w64-mingw32-objdump -p ../out/ffprobe.exe | grep "DLL Name"
+      - uses: actions/upload-artifact@v4
+        with: { name: ffmin-win, path: out }
+
+  windows-shared:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y mingw-w64 nasm libz-mingw-w64-dev
+      - name: Source
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/FFmpeg/FFmpeg.git src
+          cd src && (git checkout -q "$FF_REF" || git checkout -q "$FF_TAG") && git describe --tags --long
+      - name: Build (shared DLLs)
+        run: |
+          source tools/ffmin/flags.sh
+          FL=("${FFMIN_FLAGS[@]/--enable-static/--disable-static}"); FL=("${FL[@]/--disable-shared/--enable-shared}")
+          mkdir b && cd b
+          ../src/configure --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- --enable-cross-compile \
+            --pkg-config=false --extra-ldflags="-static-libgcc" --extra-version=acecheck-min --prefix="$PWD/../inst" "${FL[@]}" \
+            || { tail -50 ffbuild/config.log; exit 1; }
+          make -j"$(nproc)" && make install
+          mkdir -p ../out && cp ../inst/bin/*.exe ../inst/bin/*.dll ../out/
+          x86_64-w64-mingw32-strip ../out/*
+          ls -la ../out; du -cb ../out/* | tail -1
+          for f in ../out/*; do echo "== $f"; x86_64-w64-mingw32-objdump -p $f | grep "DLL Name"; done
+      - uses: actions/upload-artifact@v4
+        with: { name: ffmin-win-shared, path: out }
+
+  mac:
+    runs-on: macos-latest
+    needs: corpus
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install nasm
+      - name: Source
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/FFmpeg/FFmpeg.git src
+          cd src && (git checkout -q "$FF_REF" || git checkout -q "$FF_TAG") && git describe --tags --long
+      - name: Build arm64 + x86_64
+        run: |
+          source tools/ffmin/flags.sh
+          N="$(sysctl -n hw.ncpu)"; MIN="-mmacosx-version-min=13.0"
+          mkdir arm && cd arm
+          ../src/configure --arch=arm64 --cc="clang -arch arm64" --extra-cflags="$MIN" --extra-ldflags="-arch arm64 $MIN" \
+            --extra-version=acecheck-min "${FFMIN_FLAGS[@]}" || { tail -50 ffbuild/config.log; exit 1; }
+          make -j"$N" ffmpeg ffprobe; cd ..
+          mkdir x64 && cd x64
+          ../src/configure --enable-cross-compile --target-os=darwin --arch=x86_64 --cc="clang -arch x86_64" \
+            --extra-cflags="$MIN" --extra-ldflags="-arch x86_64 $MIN" --extra-version=acecheck-min "${FFMIN_FLAGS[@]}" \
+            || { tail -50 ffbuild/config.log; exit 1; }
+          make -j"$N" ffmpeg ffprobe; cd ..
+          mkdir out
+          for p in ffmpeg ffprobe; do lipo -create arm/$p x64/$p -output out/$p; strip out/$p; done
+          lipo -info out/ffprobe; ls -la out arm/ffprobe x64/ffprobe; otool -L out/ffprobe
+      - uses: actions/download-artifact@v4
+        with: { name: corpus, path: corpus }
+      - name: Probe + thumbnails (arm64)
+        run: |
+          mkdir -p out/probe
+          for f in corpus/*; do n="$(basename "$f")"; ./out/ffprobe -v quiet -print_format json -show_format -show_streams "$f" > "out/probe/$n.json" || echo "probe fail $n"; done
+          python3 tools/ffmin/thumbtest.py "$PWD/out/ffmpeg" "$PWD/out/ffprobe" "$PWD/corpus" "$PWD/out/thumbs"
+          python3 tools/ffmin/thumbtest.py "$PWD/out/ffmpeg" "$PWD/out/ffprobe" "$PWD/corpus" "$PWD/out/thumbs_bx" bitexact
+      - uses: actions/upload-artifact@v4
+        with: { name: ffmin-mac, path: out }
