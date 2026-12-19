@@ -92,10 +92,19 @@ enum Thumbs {
             if ok { r.source = "embedded" }
         }
         if !ok && videoStream >= 0 {
-            _ = run(tmp, ["-hide_banner", "-loglevel", "error", "-t", String(scanSeconds), "-i", path, "-map", "0:\(videoStream)", "-an",
-                          "-vf", "fps=\(scanFps),scale=160:-2,signalstats,metadata=print:file=stats.txt", "-f", "null", "-"])
-            let stats = (try? String(contentsOf: tmp.appendingPathComponent("stats.txt"), encoding: .utf8)) ?? ""
-            if let at = pickCoverTime(stats, minRange: minRange) { r.at = at; r.source = "frame" }
+            // 1.0.7 省 CPU：先只算第 1 个取样帧（t=0），不是纯色帧就直接用；否则再扫完整前 scanSeconds 秒（结果与一次扫完相同）
+            let scan = ["-hide_banner", "-loglevel", "error", "-t", String(scanSeconds), "-i", path, "-map", "0:\(videoStream)", "-an",
+                        "-vf", "fps=\(scanFps),scale=160:-2,signalstats,metadata=print:file=stats.txt"]
+            let statsURL = tmp.appendingPathComponent("stats.txt")
+            var found: Double? = nil
+            _ = run(tmp, scan + ["-frames:v", "1", "-f", "null", "-"])
+            if let s = try? String(contentsOf: statsURL, encoding: .utf8), pickCoverTime(s, minRange: minRange) == 0 { found = 0 }
+            if found == nil {
+                try? FileManager.default.removeItem(at: statsURL)
+                _ = run(tmp, scan + ["-f", "null", "-"])
+                found = pickCoverTime((try? String(contentsOf: statsURL, encoding: .utf8)) ?? "", minRange: minRange)
+            }
+            if let at = found { r.at = at; r.source = "frame" }
             else { r.at = duration > 0 ? (duration / 2 * 100).rounded() / 100 : 1; r.source = "fallback" }
             var args = ["-hide_banner", "-y", "-loglevel", "error"]
             if r.at > 0 { args += ["-ss", String(r.at)] }
@@ -136,7 +145,9 @@ enum Thumbs {
         guard let ff = FFTools.ffmpeg else { return -1 }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: ff)
-        p.arguments = args
+        // 单线程（结果与多线程逐位相同），每路最多占 1 个 CPU 核，并以后台优先级运行
+        p.arguments = ["-threads", "1", "-filter_threads", "1"] + args
+        p.qualityOfService = .utility
         p.currentDirectoryURL = dir   // stats.txt / cover.jpg 用相对路径
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice
