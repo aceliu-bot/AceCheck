@@ -190,6 +190,11 @@ struct StandardsView: View {
                     if !s.displayDescription.isEmpty {
                         Text(s.displayDescription).foregroundColor(.secondary).textSelection(.enabled)
                     }
+                    if !s.updatedAt.isEmpty {
+                        // 更新日期；CMS 预设附来源（内置 / CMS 在线同步 / 本地缓存）
+                        Text(L.t("更新于 ", "Updated ") + s.updatedAt + (s.presetId == "cms" ? "  ·  " + CmsRemote.sourceText : ""))
+                            .font(.system(size: 11)).foregroundColor(.secondary)
+                    }
                 }
                 Spacer(minLength: 8)
                 if s.name != model.currentName {

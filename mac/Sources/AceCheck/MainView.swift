@@ -177,7 +177,7 @@ struct MainView: View {
                 Section(L.t("选择检查标准", "Selecting a Check Standard")) {
                     ForEach(model.store.standards) { s in
                         Button { model.selectStandard(s.name) } label: {
-                            if s.name == model.currentName { Label(s.displayName, systemImage: "checkmark") } else { Text(s.displayName) }
+                            if s.name == model.currentName { Label(s.menuTitle, systemImage: "checkmark") } else { Text(s.menuTitle) }
                         }
                     }
                     Button { model.selectStandard(nil) } label: {
@@ -191,10 +191,10 @@ struct MainView: View {
                 Divider()
                 Button(L.t("管理标准…", "Manage standards…")) { model.showStandards = true }
             } label: {
-                Label(model.currentStandard?.displayName ?? L.t("不比对", "No comparison"), systemImage: "checklist")
+                Label(model.currentStandard?.menuTitle ?? L.t("不比对", "No comparison"), systemImage: "checklist")
                     .labelStyle(.titleAndIcon)
             }
-            .help(L.t("检查标准", "Check standard"))
+            .help(model.currentStandard.map { L.t("检查标准：", "Check standard: ") + $0.menuTitle + "\n" + $0.toolTip } ?? L.t("检查标准", "Check standard"))
 
             Button { model.exportCSV() } label: { Label(L.t("导出报告", "Export report"), systemImage: "square.and.arrow.up") }
                 .help(L.t("导出 CSV 报告", "Export CSV report"))
@@ -238,6 +238,10 @@ struct StatusBar: View {
                 Text(L.t("解析中 \(model.batchDone)/\(model.batchTotal)", "Analyzing \(model.batchDone)/\(model.batchTotal)"))
                     .foregroundColor(.secondary)
                     .monospacedDigit()
+            }
+            if let v = model.cmsNoticeVer {
+                Label(L.t("CMS物料允收标准已更新到 ", "CMS standard updated to ") + v, systemImage: "checkmark.circle")
+                    .foregroundColor(Palette.pass)
             }
             Spacer()
             if model.updating {
