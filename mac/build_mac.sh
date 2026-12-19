@@ -23,7 +23,7 @@ printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 # v1.0.6 起内置精简版 ffmpeg / ffprobe（tools/ffmin 编译，通用二进制）：FFBIN 指向含 ffmpeg、ffprobe 的目录
 if [ -n "${FFBIN:-}" ] && [ -x "$FFBIN/ffmpeg" ] && [ -x "$FFBIN/ffprobe" ]; then
-  echo "==> 内置 ffmpeg / ffprobe（$FFBIN）"
+  echo "==> 内置 ffmpeg / ffprobe（${FFBIN}）"
   cp "$FFBIN/ffmpeg" "$FFBIN/ffprobe" "$APP/Contents/Resources/"
   chmod 755 "$APP/Contents/Resources/ffmpeg" "$APP/Contents/Resources/ffprobe"
   codesign --force --sign - "$APP/Contents/Resources/ffmpeg" "$APP/Contents/Resources/ffprobe"
