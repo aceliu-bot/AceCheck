@@ -1,0 +1,135 @@
+{
+  "schema": "cms-acceptance-standard",
+  "schemaVersion": 1,
+  "name": {
+    "zh": "CMS物料允收标准",
+    "en": "CMS Material Acceptance Standard"
+  },
+  "version": "V2.1",
+  "major": 2,
+  "minor": 1,
+  "updatedAt": "2026-12-19T09:20:27+05:30",
+  "changes": {
+    "zh": [
+      "视频编码：H.264 → H.264 / H.265"
+    ],
+    "en": [
+      "Video codec: H.264 → H.264 / H.265"
+    ]
+  },
+  "note": "视频编码可收 H.265（v1.10.112 上线时按新的默认标准自动加入） / Video codec now also accepts H.265 (added automatically with v1.10.112)",
+  "rules": {
+    "video": {
+      "container": [
+        "mp4"
+      ],
+      "codecs": [
+        "h264",
+        "h265"
+      ],
+      "aspect": "9:16",
+      "minWidth": 720,
+      "minHeight": 1280,
+      "maxSizeMB": 2048,
+      "frameRateMode": "cfr",
+      "frameRates": [
+        23.976,
+        24,
+        25,
+        29.97,
+        30
+      ],
+      "bitrate1080pMinShortEdge": 1080,
+      "bitrateKbps": {
+        "1080p": {
+          "min": 3000,
+          "recommended": 8000
+        },
+        "720p": {
+          "min": 1500,
+          "recommended": 5000
+        }
+      },
+      "hdRequired": false,
+      "hdMin": {
+        "width": 1080,
+        "height": 1920
+      }
+    },
+    "audio": {
+      "codecs": [
+        "aac"
+      ],
+      "minSampleRateHz": 44100,
+      "minBitrateKbps": 128
+    },
+    "image": {
+      "formats": [
+        "jpg",
+        "png",
+        "webp"
+      ],
+      "maxSizeMB": 10,
+      "covers": [
+        {
+          "id": "vertical_9_16",
+          "name": {
+            "zh": "竖版封面",
+            "en": "Vertical cover"
+          },
+          "aspect": "9:16",
+          "minWidth": 1080,
+          "minHeight": 1920
+        },
+        {
+          "id": "vertical_3_4",
+          "name": {
+            "zh": "竖版封面",
+            "en": "Vertical cover"
+          },
+          "aspect": "3:4",
+          "minWidth": 1080,
+          "minHeight": 1440
+        },
+        {
+          "id": "episode_9_16",
+          "name": {
+            "zh": "每集封面",
+            "en": "Episode cover"
+          },
+          "aspect": "9:16",
+          "minWidth": 720,
+          "minHeight": 1280
+        },
+        {
+          "id": "square_1_1",
+          "name": {
+            "zh": "方形封面",
+            "en": "Square cover"
+          },
+          "aspect": "1:1",
+          "minWidth": 1080,
+          "minHeight": 1080
+        },
+        {
+          "id": "poster_16_9",
+          "name": {
+            "zh": "横版海报",
+            "en": "Horizontal poster"
+          },
+          "aspect": "16:9",
+          "minWidth": 1920,
+          "minHeight": 1080
+        }
+      ]
+    },
+    "subtitle": {
+      "formats": [
+        "srt",
+        "vtt"
+      ],
+      "encoding": "utf-8",
+      "maxSizeMB": 5
+    }
+  }
+}
