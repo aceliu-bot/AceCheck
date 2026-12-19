@@ -35,6 +35,8 @@ Rules can only be changed after clicking "Edit". In view mode, right-click a rul
 or all rules (pastes into Excel). "Download" saves the standard as Excel / PDF / CSV / HTML / PNG.
 Each standard has a version (e.g. V2.1) shown in the list and in downloaded titles and file names, so it
 can be kept in step with CMS. Raise it when you change the rules; built-in presets update automatically.
+CMS standard sync (v1.0.5+): at launch and on Check for updates, AceCheck fetches the latest standard published by CMS
+and replaces the built-in CMS standard when a newer version is out; offline, it uses the last copy it fetched.
 Stored in ~/Library/Application Support/AceCheck/standards.json
 
 UPDATES

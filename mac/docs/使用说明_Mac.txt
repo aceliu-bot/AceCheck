@@ -32,6 +32,7 @@ MKV、WebM、AVI、WMV、FLV、OGG 等格式需要 ffprobe：安装 Homebrew 后
 「下载标准」：把当前标准下载为 Excel / PDF / CSV / 网页 / 图片（PNG），排版好、带 Logo。
 每个标准有「版本」（如 CMS物料允收标准 V2.1），显示在列表、下载文件的标题和文件名中，用于与 CMS 等系统对齐；
 修改规则后请升级版本号，内置预设升级时会随软件自动更新。
+CMS物料允收标准在线同步（v1.0.5 起）：启动和「检查更新」时读取 CMS 发布的最新标准，有新版本就自动替换内置的 CMS 标准；离线时使用上次获取的版本。工具栏显示版本号，标准管理里显示更新日期。
 标准保存在：~/Library/Application Support/AceCheck/standards.json
 
 【更新】
