@@ -45,6 +45,31 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: ffmin-win, path: out }
 
+  windows-shared:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y mingw-w64 nasm libz-mingw-w64-dev
+      - name: Source
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/FFmpeg/FFmpeg.git src
+          cd src && (git checkout -q "$FF_REF" || git checkout -q "$FF_TAG") && git describe --tags --long
+      - name: Build (shared DLLs)
+        run: |
+          source tools/ffmin/flags.sh
+          FL=("${FFMIN_FLAGS[@]/--enable-static/--disable-static}"); FL=("${FL[@]/--disable-shared/--enable-shared}")
+          mkdir b && cd b
+          ../src/configure --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- --enable-cross-compile \
+            --pkg-config=false --extra-ldflags="-static-libgcc" --extra-version=acecheck-min --prefix="$PWD/../inst" "${FL[@]}" \
+            || { tail -50 ffbuild/config.log; exit 1; }
+          make -j"$(nproc)" && make install
+          mkdir -p ../out && cp ../inst/bin/*.exe ../inst/bin/*.dll ../out/
+          x86_64-w64-mingw32-strip ../out/*
+          ls -la ../out; du -cb ../out/* | tail -1
+          for f in ../out/*; do echo "== $f"; x86_64-w64-mingw32-objdump -p $f | grep "DLL Name"; done
+      - uses: actions/upload-artifact@v4
+        with: { name: ffmin-win-shared, path: out }
+
   mac:
     runs-on: macos-latest
     needs: corpus
@@ -78,5 +103,6 @@ jobs:
           mkdir -p out/probe
           for f in corpus/*; do n="$(basename "$f")"; ./out/ffprobe -v quiet -print_format json -show_format -show_streams "$f" > "out/probe/$n.json" || echo "probe fail $n"; done
           python3 tools/ffmin/thumbtest.py "$PWD/out/ffmpeg" "$PWD/out/ffprobe" "$PWD/corpus" "$PWD/out/thumbs"
+          python3 tools/ffmin/thumbtest.py "$PWD/out/ffmpeg" "$PWD/out/ffprobe" "$PWD/corpus" "$PWD/out/thumbs_bx" bitexact
       - uses: actions/upload-artifact@v4
         with: { name: ffmin-mac, path: out }

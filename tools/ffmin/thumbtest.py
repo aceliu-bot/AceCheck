@@ -6,6 +6,7 @@
 import hashlib, json, os, re, subprocess, sys
 
 SCAN_SECONDS, SCAN_FPS, MIN_RANGE = 10, 2, 24
+BX = []
 IMG = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.tif', '.tiff'}
 AUD = {'.mp3', '.wav', '.aac', '.m4a', '.flac', '.ogg', '.wma', '.amr', '.opus', '.aiff', '.aif'}
 
@@ -46,6 +47,9 @@ def md5(path):
 
 def main():
     ff, fp, src, out = sys.argv[1:5]
+    global BX
+    if len(sys.argv) > 5 and sys.argv[5] == 'bitexact':
+        BX = ['-sws_flags', 'bicubic+accurate_rnd+full_chroma_int+bitexact', '-fflags', '+bitexact', '-flags', '+bitexact']
     os.makedirs(out, exist_ok=True)
     res = {}
     for name in sorted(os.listdir(src)):
@@ -53,7 +57,7 @@ def main():
         jpg = os.path.join(out, base + '.jpg'); r = {'source': 'none', 'at': None}
         try:
             if ext in IMG:
-                run([ff, '-hide_banner', '-y', '-loglevel', 'error', '-i', f, '-frames:v', '1', '-vf', 'scale=320:-2', '-q:v', '2', jpg])
+                run([ff, '-hide_banner', '-y', '-loglevel', 'error'] + BX + ['-i', f, '-frames:v', '1', '-vf', 'scale=320:-2', '-q:v', '2', jpg])
                 r['source'] = 'image'
             else:
                 info = json.loads(run([fp, '-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', f]))
@@ -63,7 +67,7 @@ def main():
                 if ext in AUD and cover is None:
                     r['source'] = 'audio-icon'
                 elif cover is not None:
-                    run([ff, '-hide_banner', '-y', '-loglevel', 'error', '-i', f, '-map', '0:%d' % cover['index'], '-frames:v', '1', '-q:v', '2', jpg])
+                    run([ff, '-hide_banner', '-y', '-loglevel', 'error'] + BX + ['-i', f, '-map', '0:%d' % cover['index'], '-frames:v', '1', '-q:v', '2', jpg])
                     r['source'] = 'embedded'
                 elif main_v is not None:
                     stats = os.path.join(out, base + '.stats.txt')
@@ -71,7 +75,7 @@ def main():
                     # 滤镜参数里的路径：相对路径，避免 Windows 盘符冒号被当成参数分隔
                     cwd = os.getcwd(); os.chdir(out)
                     try:
-                        subprocess.run([ff, '-hide_banner', '-loglevel', 'error', '-t', str(SCAN_SECONDS), '-i', f, '-map', '0:%d' % main_v['index'], '-an',
+                        subprocess.run([ff, '-hide_banner', '-loglevel', 'error'] + BX + ['-t', str(SCAN_SECONDS), '-i', f, '-map', '0:%d' % main_v['index'], '-an',
                                         '-vf', 'fps=%d,scale=160:-2,signalstats,metadata=print:file=%s' % (SCAN_FPS, base + '.stats.txt'), '-f', 'null', '-'],
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                     finally:
@@ -85,7 +89,7 @@ def main():
                         at = round(d / 2, 2) if d else 1
                         r['source'] = 'fallback'
                     r['at'] = at
-                    args = [ff, '-hide_banner', '-y', '-loglevel', 'error']
+                    args = [ff, '-hide_banner', '-y', '-loglevel', 'error'] + BX
                     if at and at > 0: args += ['-ss', str(at)]
                     run(args + ['-i', f, '-map', '0:%d' % main_v['index'], '-frames:v', '1', '-q:v', '2', jpg])
                     r['stats_md5'] = hashlib.md5(text.encode()).hexdigest()
