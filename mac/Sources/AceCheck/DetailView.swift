@@ -16,6 +16,7 @@ struct DetailView: View {
                         header(m)
                         if !m.results.isEmpty { resultsSection(m) }
                         paramsSection(m)
+                        if !m.extra.isEmpty { extraSection(m) }
                         pathSection(m)
                     }
                     .padding(16)
@@ -123,6 +124,64 @@ struct DetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .controlBackgroundColor)))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.gray.opacity(0.2)))
+        }
+    }
+
+    struct ExtraGroup: Identifiable {
+        let id: Int
+        let title: Tx
+        let items: [ExtraItem]
+    }
+
+    /// 按出现顺序把扩展信息分组（同组的项是连续添加的）
+    static func groups(_ extra: [ExtraItem]) -> [ExtraGroup] {
+        var out: [ExtraGroup] = []
+        var cur: [ExtraItem] = []
+        var title: Tx? = nil
+        for x in extra {
+            if let t = title, t != x.group {
+                out.append(ExtraGroup(id: out.count, title: t, items: cur))
+                cur = []
+            }
+            title = x.group
+            cur.append(x)
+        }
+        if let t = title { out.append(ExtraGroup(id: out.count, title: t, items: cur)) }
+        return out
+    }
+
+    /// 扩展信息：只展示不比对；需要留意的项下方显示橙色提示
+    func extraSection(_ m: MediaItem) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(DetailView.groups(m.extra)) { g in
+                VStack(alignment: .leading, spacing: 6) {
+                    sectionTitle(g.title.text)
+                    Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
+                        ForEach(g.items) { x in
+                            GridRow(alignment: .top) {
+                                Text(x.name.text).foregroundColor(.secondary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(x.value.text).textSelection(.enabled)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    if let note = x.note {
+                                        HStack(alignment: .top, spacing: 4) {
+                                            Image(systemName: "exclamationmark.triangle.fill")
+                                            Text(note.text).fixedSize(horizontal: false, vertical: true)
+                                        }
+                                        .font(.system(size: 11.5))
+                                        .foregroundColor(Palette.warn)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .font(.system(size: 12.5))
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .controlBackgroundColor)))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.gray.opacity(0.2)))
+                }
+            }
         }
     }
 

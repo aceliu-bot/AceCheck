@@ -217,6 +217,11 @@ final class AppModel: ObservableObject {
             for f in Fields.all where f.applies(to: m.kind) {
                 if let v = m.get(f.key) { lines.append("  " + f.name + ": " + Fields.display(f, v)) }
             }
+            var grp: Tx? = nil
+            for x in m.extra {
+                if grp != x.group { grp = x.group; lines.append("  [" + x.group.text + "]") }
+                lines.append("  " + x.name.text + ": " + x.value.text + (x.note != nil ? "  ⚠ " + x.note!.text : ""))
+            }
             lines.append("  " + m.path)
             lines.append("")
         }
