@@ -96,6 +96,8 @@ struct MediaItem: Identifiable {
     var kind: MediaKind
     var size: Int64 = 0
     var values: [String: FieldValue] = [:]
+    /// 扩展信息：只在详情里展示，不参与比对
+    var extra: [ExtraItem] = []
     var error: Tx?
     var source: Tx?
     var probed = false

@@ -23,6 +23,8 @@ final class AppModel: ObservableObject {
     @Published var showStandards = false
     @Published var showAbout = false
     @Published var alert: AlertMsg?
+    /// CMS 标准已在线更新到的版本（状态栏提示；nil = 本次未更新）
+    @Published var cmsNoticeVer: String?
 
     struct AlertMsg: Identifiable {
         let id = UUID()
@@ -37,6 +39,7 @@ final class AppModel: ObservableObject {
     private var generation: [UUID: Int] = [:]
 
     private init() {
+        CmsRemote.applyCache() // CMS 标准：缓存比内置新则先用缓存（离线也有效），再读 standards.json 对齐预设
         store = StandardStore.load()
         let last = store.last
         if let l = last, !l.isEmpty, store.standards.contains(where: { $0.name == l }) { currentName = l }
@@ -217,6 +220,11 @@ final class AppModel: ObservableObject {
             for f in Fields.all where f.applies(to: m.kind) {
                 if let v = m.get(f.key) { lines.append("  " + f.name + ": " + Fields.display(f, v)) }
             }
+            var grp: Tx? = nil
+            for x in m.extra {
+                if grp != x.group { grp = x.group; lines.append("  [" + x.group.text + "]") }
+                lines.append("  " + x.name.text + ": " + x.value.text + (x.note != nil ? "  ⚠ " + x.note!.text : ""))
+            }
             lines.append("  " + m.path)
             lines.append("")
         }
@@ -308,6 +316,16 @@ final class AppModel: ObservableObject {
         }
         Task {
             defer { if manual { self.checkingUpdate = false } }
+            // CMS物料允收标准：在线获取，比当前新则替换（失败时继续用缓存 / 内置）
+            let cms = await CmsRemote.fetch()
+            let cmsUpdated = self.acceptCms(cms)
+            let cp = Presets.find("cms")
+            let cmsLine = "\n\n" + L.t("CMS物料允收标准 ", "CMS Material Acceptance Standard ") + (cp?.ver ?? "") +
+                L.t("（更新于 ", " (updated ") + (cp?.updated ?? "") + L.t("）", ")") +
+                (cmsUpdated ? L.t("：已在线更新", ": updated online") :
+                    cms != nil ? L.t("：已是最新", ": up to date") :
+                    L.t("：在线获取失败，使用", ": could not fetch online, using ") +
+                    (CmsRemote.source == "builtin" ? L.t("内置版本", "the built-in version") : L.t("本地缓存", "the cached copy")))
             do {
                 let u = try await Updater.check()
                 self.update = u
@@ -315,16 +333,30 @@ final class AppModel: ObservableObject {
                     if let u = u { self.confirmUpdate(u) }
                     else {
                         self.alert = AlertMsg(title: L.t("检查更新", "Check for updates"),
-                                              message: L.t("已是最新版本（v\(AppInfo.version)）。", "You're up to date (v\(AppInfo.version))."))
+                                              message: L.t("已是最新版本（v\(AppInfo.version)）。", "You're up to date (v\(AppInfo.version)).") + cmsLine)
                     }
                 }
             } catch {
                 if manual {
                     self.alert = AlertMsg(title: L.t("检查更新", "Check for updates"),
-                                          message: L.t("无法检查更新：", "Couldn't check for updates: ") + errText(error))
+                                          message: L.t("无法检查更新：", "Couldn't check for updates: ") + errText(error) + cmsLine)
                 }
             }
         }
+    }
+
+    /// CMS 在线标准比当前新：写缓存、替换预设、对齐 standards.json 并重新比对。返回是否更新
+    @discardableResult
+    func acceptCms(_ c: CmsStd?) -> Bool {
+        guard CmsRemote.accept(c), let c = c else { return false }
+        var d = store
+        if StandardStore.syncPresets(&d) {
+            store = d
+            StandardStore.save(store)
+        }
+        reevaluateAll()
+        cmsNoticeVer = c.version
+        return true
     }
 
     func confirmUpdate(_ u: UpdateInfo) {

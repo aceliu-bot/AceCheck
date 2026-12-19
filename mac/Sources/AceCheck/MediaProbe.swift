@@ -34,6 +34,7 @@ enum MediaProbe {
     static func probe(_ input: MediaItem) async -> MediaItem {
         var m = input
         m.values = [:]
+        m.extra = []
         m.error = nil
         m.source = nil
         let fm = FileManager.default
@@ -86,6 +87,7 @@ enum MediaProbe {
         if missing && m.error == nil {
             m.error = Tx("无法读取媒体参数（文件可能损坏，或格式不受支持）", "Unable to read media parameters (file may be damaged or unsupported)")
         }
+        MediaExtra.fileInfo(&m)
         m.probed = true
         return m
     }
@@ -117,6 +119,7 @@ enum MediaProbe {
             m.values["bitdepth"] = .num(depth * ch)
         }
         m.source = Tx("macOS 图像解码", "macOS ImageIO")
+        MediaExtra.image(&m, src: src, props: props)
     }
 
     // ---------------- 字幕 ----------------
@@ -203,6 +206,8 @@ enum MediaProbe {
         let atracks = try await asset.loadTracks(withMediaType: .audio)
         if vtracks.isEmpty && atracks.isEmpty { throw AceError("无音视频轨道", "No audio or video tracks") }
         m.source = Tx("macOS AVFoundation", "macOS AVFoundation")
+        let stracks = (try? await asset.loadTracks(withMediaType: .subtitle)) ?? []
+        MediaExtra.avContainer(&m, nv: vtracks.count, na: atracks.count, ns: stracks.count)
 
         let dur = duration.seconds
         if dur.isFinite && dur > 0 {
@@ -211,10 +216,13 @@ enum MediaProbe {
         }
 
         if m.kind == .video, let v = vtracks.first {
+            var codedW = 0.0, codedH = 0.0, rotDeg = 0
             if let size = try? await v.load(.naturalSize) {
                 var w = Double(size.width), h = Double(size.height)
+                codedW = w.rounded(); codedH = h.rounded()
                 if let t = try? await v.load(.preferredTransform) {
                     let angle = atan2(Double(t.b), Double(t.a))
+                    rotDeg = Int((angle * 180 / Double.pi).rounded())
                     if abs(abs(angle) - Double.pi / 2) < 0.01 { swap(&w, &h) }
                 }
                 if w > 0 { m.values["width"] = .num(w.rounded()) }
@@ -230,6 +238,7 @@ enum MediaProbe {
             }
             if let descs = try? await v.load(.formatDescriptions), let d = descs.first {
                 m.values["vcodec"] = .text(videoCodecName(fourCC(CMFormatDescriptionGetMediaSubType(d))))
+                MediaExtra.avVideo(&m, desc: d, codedW: codedW, codedH: codedH, rotationDeg: rotDeg, nominalFps: avg > 0 ? avg : nil)
             }
             // 帧率模式：与 ffprobe 的 avg_frame_rate / r_frame_rate 对比方式相同（基础帧率取最常见的帧时长）
             if avg > 0, let base = baseFrameRate(v), base > 0 {
@@ -244,6 +253,7 @@ enum MediaProbe {
                     if asbd.mSampleRate > 0 { m.values["samplerate"] = .num(asbd.mSampleRate) }
                     if asbd.mChannelsPerFrame > 0 { m.values["channels"] = .num(Double(asbd.mChannelsPerFrame)) }
                     m.values["acodec"] = .text(audioCodecFromFourCC(fourCC(asbd.mFormatID)))
+                    MediaExtra.avAudio(&m, formatID: fourCC(asbd.mFormatID), bitsPerChannel: Int(asbd.mBitsPerChannel), channels: Int(asbd.mChannelsPerFrame))
                 } else {
                     m.values["acodec"] = .text(audioCodecFromFourCC(fourCC(CMFormatDescriptionGetMediaSubType(d))))
                 }
@@ -424,6 +434,7 @@ enum MediaProbe {
                 if m.get("bitrate") == nil { m.values["bitrate"] = .num((abr / 1000).rounded()) }
             }
         }
+        if m.values.count > 2 { MediaExtra.ff(&m, fmt: fmt, streams: streams, vs: vs, aus: aus) }
         return m.values.count > 2
     }
 }

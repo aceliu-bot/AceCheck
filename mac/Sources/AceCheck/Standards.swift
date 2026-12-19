@@ -199,10 +199,12 @@ struct Standard: Codable, Identifiable, Equatable {
     var presetId: String?
     /// 标准版本号（如 V2.1），用于与 CMS 等外部系统对齐
     var version: String = ""
+    /// 标准更新日期（yyyy-MM-dd；目前只有 CMS 预设有，来自内置或 CMS 在线同步）。JSON 键与 Windows 相同
+    var updatedAt: String = ""
     var rules: [Rule] = []
 
     enum CodingKeys: String, CodingKey {
-        case name = "Name", description = "Description", presetId = "PresetId", version = "Version", rules = "Rules"
+        case name = "Name", description = "Description", presetId = "PresetId", version = "Version", updatedAt = "UpdatedAt", rules = "Rules"
     }
 
     init() {}
@@ -213,6 +215,7 @@ struct Standard: Codable, Identifiable, Equatable {
         description = (try? c.decode(String.self, forKey: .description)) ?? ""
         presetId = try? c.decode(String.self, forKey: .presetId)
         version = (try? c.decode(String.self, forKey: .version)) ?? ""
+        updatedAt = (try? c.decode(String.self, forKey: .updatedAt)) ?? ""
         rules = (try? c.decode([Rule].self, forKey: .rules)) ?? []
     }
 
@@ -222,6 +225,7 @@ struct Standard: Codable, Identifiable, Equatable {
         try c.encode(description, forKey: .description)
         try c.encode(presetId, forKey: .presetId)
         try c.encode(version, forKey: .version)
+        try c.encode(updatedAt, forKey: .updatedAt)
         try c.encode(rules, forKey: .rules)
     }
 
@@ -229,6 +233,17 @@ struct Standard: Codable, Identifiable, Equatable {
     var titleWithVersion: String {
         let v = version.trimmingCharacters(in: .whitespaces)
         return v.isEmpty ? displayName : displayName + " " + v
+    }
+
+    /// 标准下拉菜单里显示的名称：CMS 预设带版本号（「CMS物料允收标准 V2.1」），其余只显示名称
+    var menuTitle: String { presetId == "cms" ? titleWithVersion : displayName }
+
+    /// 悬停提示：说明 + 更新日期（CMS 预设附来源）
+    var toolTip: String {
+        var t = displayDescription
+        let u = updatedAt.trimmingCharacters(in: .whitespaces)
+        if !u.isEmpty { t += (t.isEmpty ? "" : "\n") + L.t("更新于 ", "Updated ") + u + (presetId == "cms" ? "  ·  " + CmsRemote.sourceText : "") }
+        return t
     }
 
     /// 规范版本号：去空格、补 V 前缀
@@ -254,7 +269,7 @@ struct Standard: Codable, Identifiable, Equatable {
     }
 
     static func == (a: Standard, b: Standard) -> Bool {
-        a.name == b.name && a.description == b.description && a.presetId == b.presetId && a.version == b.version && a.rules == b.rules
+        a.name == b.name && a.description == b.description && a.presetId == b.presetId && a.version == b.version && a.updatedAt == b.updatedAt && a.rules == b.rules
     }
 }
 
@@ -615,7 +630,9 @@ struct Preset {
     var oldDesc: [String] = []
     /// 预设版本号。修改预设规则时必须同时升版本号：已有数据中版本不同的预设会自动更新为新规则
     var ver: String = "V1.0"
-    let rules: () -> [Rule]
+    /// 预设更新日期（可空）；CMS 预设可被 CmsRemote 在线同步替换
+    var updated: String? = nil
+    var rules: () -> [Rule]
 
     func isBuiltinDesc(_ d: String) -> Bool { d == descZh || d == descEn || oldDesc.contains(d) }
 
@@ -625,6 +642,7 @@ struct Preset {
         s.description = L.t(descZh, descEn)
         s.presetId = id
         s.version = ver
+        s.updatedAt = updated ?? ""
         s.rules = rules()
         return s
     }
@@ -640,12 +658,28 @@ enum Presets {
         "CMS Material Spec": "CMS Material Acceptance Standard",
     ]
 
-    static let all: [Preset] = [
+    /// 当前生效的预设：内置预设，CMS 预设如有在线同步（或缓存）的更新版本则用它替换（见 CmsRemote）
+    static var all: [Preset] {
+        var a = builtin
+        if let o = cmsOverride, let i = a.firstIndex(where: { $0.id == "cms" }) {
+            a[i].ver = o.ver
+            a[i].updated = o.updated
+            let rules = o.rules
+            a[i].rules = { rules }
+        }
+        return a
+    }
+
+    /// CmsRemote 设置：在线 / 缓存的 CMS 标准（nil = 用内置）
+    static var cmsOverride: (ver: String, updated: String, rules: [Rule])? = nil
+
+    static let builtin: [Preset] = [
         Preset(id: "cms", nameZh: "CMS物料允收标准", nameEn: "CMS Material Acceptance Standard",
                descZh: "短剧视频、封面、海报和字幕的交付要求",
                descEn: "Delivery spec for drama videos, covers, posters & subtitles",
                oldDesc: ["短剧视频、封面、海报和字幕的交付要求（2026-12-17）", "Delivery spec for drama videos, covers, posters & subtitles (2026-12-17)"],
-               ver: "V2.1", // 与 CMS 系统上的标准版本对齐（2026-12-19：CMS 原为 V2，同步为 V2.1）
+               ver: "V2.1", // 与 CMS 系统上的标准版本对齐（2026-12-19：CMS 原为 V2，同步为 V2.1）；改这里同时改 CmsRemote.builtinMajor/Minor/Date
+               updated: CmsRemote.builtinDate,
                rules: {
                    [
                        Rule("video", "format", Ops.eq, "mp4"),
@@ -797,15 +831,26 @@ enum StandardStore {
             }
         }
         // 预设版本对齐（每次加载都检查）：版本号与内置预设不同 → 规则更新为内置规则（预设不能被用户覆盖保存）
-        for i in d.standards.indices {
-            guard let p = d.standards[i].preset, d.standards[i].version != p.ver else { continue }
-            d.standards[i].rules = p.rules()
-            d.standards[i].version = p.ver
-            changed = true
-        }
+        if syncPresets(&d) { changed = true }
         if d.presetVersion < Presets.version {
             d.presetVersion = Presets.version
             changed = true
+        }
+        return changed
+    }
+
+    /// 预设版本对齐：版本号不同 → 换成预设当前规则（内置或 CMS 在线同步的）；同时同步更新日期。返回是否有改动
+    static func syncPresets(_ d: inout StoreData) -> Bool {
+        var changed = false
+        for i in d.standards.indices {
+            guard let p = d.standards[i].preset else { continue }
+            if d.standards[i].version != p.ver {
+                d.standards[i].rules = p.rules()
+                d.standards[i].version = p.ver
+                changed = true
+            }
+            let u = p.updated ?? ""
+            if d.standards[i].updatedAt != u { d.standards[i].updatedAt = u; changed = true }
         }
         return changed
     }
