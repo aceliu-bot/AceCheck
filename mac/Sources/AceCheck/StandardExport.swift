@@ -841,6 +841,12 @@ struct ExLongView: View {
 struct CmsLogoView: View {
     let height: CGFloat
     static let designW: CGFloat = 88, designH: CGFloat = 21
+    static let textX: CGFloat = 50.3
+    /// 实际宽度：按 CMS 字样的真实字宽计算（系统 Black 字体比设计稿宽，固定 88 会把「S」切掉），与 Windows 版 max(CmsW, textRight) 一致
+    static let fullW: CGFloat = {
+        let w = ("CMS" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 17, weight: .black)]).width
+        return max(designW, textX + ceil(w) + 1.5)
+    }()
     static let bars: [CGFloat] = [10, 13, 18, 11, 14, 8.5, 16, 12, 18, 10, 14, 11.5, 15.5]
 
     var body: some View {
@@ -861,11 +867,11 @@ struct CmsLogoView: View {
             slash.closeSubpath()
             ctx.fill(slash, with: .color(Color(red: 96 / 255, green: 152 / 255, blue: 240 / 255)))
             let t = ctx.resolve(Text("CMS").font(.system(size: 17, weight: .black)).foregroundColor(Color(red: 27 / 255, green: 54 / 255, blue: 104 / 255)))
-            ctx.draw(t, at: CGPoint(x: 50.3, y: baseY + 0.2), anchor: .init(x: 0, y: 0.78))
-            ctx.fill(Path(CGRect(x: 0, y: baseY + 0.4, width: Self.designW, height: 2.1)), with: .color(Color(red: 47 / 255, green: 109 / 255, blue: 224 / 255)))
-            ctx.fill(Path(CGRect(x: 0, y: baseY + 2.5, width: Self.designW, height: 0.7)), with: .color(Color(red: 170 / 255, green: 205 / 255, blue: 250 / 255)))
+            ctx.draw(t, at: CGPoint(x: Self.textX, y: baseY + 0.2), anchor: .init(x: 0, y: 0.78))
+            ctx.fill(Path(CGRect(x: 0, y: baseY + 0.4, width: Self.fullW, height: 2.1)), with: .color(Color(red: 47 / 255, green: 109 / 255, blue: 224 / 255)))
+            ctx.fill(Path(CGRect(x: 0, y: baseY + 2.5, width: Self.fullW, height: 0.7)), with: .color(Color(red: 170 / 255, green: 205 / 255, blue: 250 / 255)))
         }
-        .frame(width: Self.designW * k, height: height)
+        .frame(width: Self.fullW * k, height: height)
     }
 }
 
