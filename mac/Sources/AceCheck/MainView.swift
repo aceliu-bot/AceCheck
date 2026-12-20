@@ -42,7 +42,7 @@ struct MainView: View {
             HSplitView {
                 listPane
                     .frame(minWidth: 520, idealWidth: 760, maxWidth: .infinity, maxHeight: .infinity)
-                DetailView(item: selectedItem)
+                DetailHost()
                     .frame(minWidth: 320, idealWidth: 400, maxWidth: 640, maxHeight: .infinity)
             }
             Divider()
@@ -62,16 +62,16 @@ struct MainView: View {
         .onChange(of: lang.zh) { _ in model.reevaluateAll() }
     }
 
-    var selectedItem: MediaItem? {
-        guard model.selection.count == 1, let id = model.selection.first else { return nil }
-        return model.items.first { $0.id == id }
+    /// 表格选中绑定直接读写 SelectionModel，主视图不订阅它：点击时表格不必整体重算
+    var selectionBinding: Binding<Set<UUID>> {
+        Binding(get: { SelectionModel.shared.ids }, set: { SelectionModel.shared.ids = $0 })
     }
 
     // ---------------- 文件列表 ----------------
     @ViewBuilder
     var listPane: some View {
         ZStack {
-            Table(sortedItems, selection: $model.selection, sortOrder: $sortOrder) {
+            Table(sortedItems, selection: selectionBinding, sortOrder: $sortOrder) {
                 TableColumn(L.t("文件名", "File name"), value: \MediaItem.fileName) { m in
                     // v1.0.6 缩略图放在文件名前（表格已满 10 列，不另加列），规则同 CMS 审核窗口，见 Thumbs.swift
                     HStack(spacing: 8) {

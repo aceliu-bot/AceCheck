@@ -132,6 +132,10 @@ struct StandardsView: View {
                     .padding(8)
                     .background(RoundedRectangle(cornerRadius: 6).fill(Palette.warnBg))
                 }
+                if StandardExport.isCms(s) {
+                    // CMS 标准详情顶部显示 CMS Logo（书架图形 + CMS 字样，与导出页眉同一份绘制）
+                    CmsLogoView(height: 30)
+                }
                 headerArea(s)
                 rulesArea(s)
             }

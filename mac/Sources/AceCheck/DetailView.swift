@@ -1,10 +1,35 @@
 import AppKit
 import SwiftUI
 
+/// 右侧详情的外壳：订阅选中项；选中变化后推迟到下一轮主循环再换详情，让表格先画出选中高亮
+@MainActor
+struct DetailHost: View {
+    @ObservedObject var sel = SelectionModel.shared
+    @ObservedObject var model = AppModel.shared
+    @State private var shown: Set<UUID> = []
+
+    var item: MediaItem? {
+        guard shown.count == 1, let id = shown.first else { return nil }
+        return model.items.first { $0.id == id }
+    }
+
+    var body: some View {
+        DetailView(item: item, selectedCount: shown.count)
+            .onAppear { shown = sel.ids }
+            .onChange(of: sel.ids) { ids in
+                DispatchQueue.main.async {
+                    // 连续快速点击时只显示最后一次的选中
+                    if SelectionModel.shared.ids == ids { shown = ids }
+                }
+            }
+    }
+}
+
 /// 右侧详细信息：检查结论、逐条规则结果、全部参数、文件路径。
 @MainActor
 struct DetailView: View {
     let item: MediaItem?
+    var selectedCount = 0
     @ObservedObject var lang = Lang.shared
     @ObservedObject var model = AppModel.shared
 
@@ -27,8 +52,8 @@ struct DetailView: View {
                     Image(systemName: "doc.text.magnifyingglass")
                         .font(.system(size: 34, weight: .light))
                         .foregroundColor(.secondary)
-                    Text(model.selection.count > 1
-                         ? L.t("已选择 \(model.selection.count) 个文件", "\(model.selection.count) files selected")
+                    Text(selectedCount > 1
+                         ? L.t("已选择 \(selectedCount) 个文件", "\(selectedCount) files selected")
                          : L.t("选择一个文件查看详细信息", "Select a file to see its details"))
                         .foregroundColor(.secondary)
                 }

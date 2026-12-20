@@ -171,7 +171,7 @@ enum StandardExport {
         let df = DateFormatter()
         df.dateFormat = "yyyy-MM-dd HH:mm"
         d.time = df.string(from: Date())
-        d.cms = s.presetId == "cms" || s.name.range(of: "CMS", options: .caseInsensitive) != nil
+        d.cms = isCms(s)
         let rules = s.rules.filter { $0.enabled && Fields.get($0.field) != nil }
         var order = ["video", "image", "audio", "subtitle"]
         for r in rules where !order.contains(r.kind) { order.append(r.kind) }
@@ -255,6 +255,11 @@ enum StandardExport {
     }
 
     static func logoPNG(_ px: Int) -> Data { pngData(of: appIcon, px: px) }
+
+    /// CMS 标准（预设或名称含 CMS）：导出页眉与标准管理详情顶部显示 CMS Logo
+    static func isCms(_ s: Standard) -> Bool {
+        s.presetId == "cms" || s.name.range(of: "CMS", options: .caseInsensitive) != nil
+    }
 
     static func cmsLogoPNG(_ height: CGFloat) -> (Data, CGSize) {
         renderPNG(CmsLogoView(height: height).padding(2), scale: 1) ?? (Data(), CGSize(width: 1, height: 1))

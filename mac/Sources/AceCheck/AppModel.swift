@@ -3,13 +3,24 @@ import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// 文件列表的选中项（1.0.8 从 AppModel 拆出，提高点击响应速度）
+@MainActor
+final class SelectionModel: ObservableObject {
+    static let shared = SelectionModel()
+    @Published var ids: Set<UUID> = []
+}
+
 /// 主窗口的数据与操作：文件列表、解析队列、当前标准、导出、更新。
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
 
     @Published var items: [MediaItem] = []
-    @Published var selection: Set<UUID> = []
+    /// 选中项放在独立的 SelectionModel 里：点击文件只刷新右侧详情，不触发整个主窗口（含全部表格行）重算
+    var selection: Set<UUID> {
+        get { SelectionModel.shared.ids }
+        set { SelectionModel.shared.ids = newValue }
+    }
     @Published var store: StoreData
     /// 当前标准名称；nil = 不比对，仅查看参数
     @Published var currentName: String?
