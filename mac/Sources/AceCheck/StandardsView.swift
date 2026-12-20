@@ -118,23 +118,20 @@ struct StandardsView: View {
     @ViewBuilder
     var detail: some View {
         if let s = shown {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
                 if editing {
                     HStack(spacing: 8) {
                         Image(systemName: "pencil.circle.fill").foregroundColor(Palette.warn)
-                        Text(draft.isPreset
-                             ? L.t("正在编辑预设标准：预设不能覆盖，请「另存为新标准」。", "Editing a preset: presets can't be overwritten — use “Save as new”.")
-                             : L.t("编辑模式：修改后点「保存」。", "Edit mode: click “Save” when you're done."))
+                        Text((draft.isPreset
+                              ? L.t("正在编辑预设标准：预设不能覆盖，请「另存为新标准」。", "Editing a preset: presets can't be overwritten — use “Save as new”.")
+                              : L.t("编辑模式：修改后点「保存」。", "Edit mode: click “Save” when you're done."))
+                             + L.t(" 规则有改动时请同时升级版本号（如 V2.1 → V2.2）。", " Raise the version when the rules change (e.g. V2.1 → V2.2)."))
                             .font(.system(size: 12))
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
                     .padding(8)
                     .background(RoundedRectangle(cornerRadius: 6).fill(Palette.warnBg))
-                }
-                if StandardExport.isCms(s) {
-                    // CMS 标准详情顶部显示 CMS Logo（书架图形 + CMS 字样，与导出页眉同一份绘制）
-                    CmsLogoView(height: 30)
                 }
                 headerArea(s)
                 rulesArea(s)
@@ -147,58 +144,62 @@ struct StandardsView: View {
         }
     }
 
+    /// 顶部信息区（紧凑两行，与 Windows 一致）：[CMS Logo │] 名称 …… [按钮] / 版本·更新日期·说明
     @ViewBuilder
     func headerArea(_ s: Standard) -> some View {
-        if editing {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    TextField(L.t("标准名称", "Standard name"), text: $draft.name)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(minWidth: 160)
-                    if !draft.isPreset {
-                        Button(L.t("保存", "Save")) { save(asNew: false) }.buttonStyle(.borderedProminent).tint(Palette.primary)
-                            .fixedSize()
-                    }
-                    Button(L.t("另存为新标准", "Save as new")) { save(asNew: true) }.fixedSize()
-                    Button(L.t("取消编辑", "Cancel")) { _ = confirmDiscard(force: true) }.fixedSize()
+        HStack(alignment: .center, spacing: 14) {
+            if StandardExport.isCms(s) {
+                // CMS 标准显示 CMS Logo（书架图形 + CMS 字样，与导出页眉同一份绘制），右侧竖分隔线
+                CmsLogoView(height: 30)
+                Divider().frame(height: 44)
+            }
+            if editing { editHeader(s) } else { viewHeader(s) }
+        }
+    }
+
+    @ViewBuilder
+    func editHeader(_ s: Standard) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                TextField(L.t("标准名称", "Standard name"), text: $draft.name)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(minWidth: 160)
+                if !draft.isPreset {
+                    Button(L.t("保存", "Save")) { save(asNew: false) }.buttonStyle(.borderedProminent).tint(Palette.primary)
+                        .fixedSize()
                 }
-                HStack(spacing: 8) {
-                    Text(L.t("版本", "Version")).font(.system(size: 12, weight: .semibold))
-                    TextField("V1.0", text: $draft.version)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 100)
-                    Text(L.t("用于与 CMS 等系统的标准版本对齐；修改规则后请升级版本号（如 V2.1 → V2.2）",
-                             "Keeps this standard in step with CMS and other systems; raise it whenever the rules change (e.g. V2.1 → V2.2)"))
-                        .font(.system(size: 11)).foregroundColor(.secondary).lineLimit(2)
-                }
+                Button(L.t("另存为新标准", "Save as new")) { save(asNew: true) }.fixedSize()
+                Button(L.t("取消编辑", "Cancel")) { _ = confirmDiscard(force: true) }.fixedSize()
+            }
+            HStack(spacing: 8) {
+                Text(L.t("版本", "Version")).font(.system(size: 12)).foregroundColor(.secondary)
+                TextField("V1.0", text: $draft.version)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 90)
+                Text(L.t("说明", "Description")).font(.system(size: 12)).foregroundColor(.secondary)
+                    .padding(.leading, 8)
                 TextField(L.t("说明（可选）", "Description (optional)"), text: $draft.description)
                     .textFieldStyle(.roundedBorder)
             }
-        } else {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text(s.displayName).font(.system(size: 17, weight: .semibold)).textSelection(.enabled)
-                        if !s.version.isEmpty {
-                            Text(s.version).font(.system(size: 11, weight: .bold)).textSelection(.enabled)
-                                .padding(.horizontal, 7).padding(.vertical, 1)
-                                .background(Capsule().fill(Palette.primary)).foregroundColor(.white)
-                        }
-                        if s.isPreset {
-                            Text(L.t("预设", "Preset")).font(.system(size: 10.5, weight: .semibold))
-                                .padding(.horizontal, 6).padding(.vertical, 1)
-                                .background(Capsule().fill(Palette.tipBg)).foregroundColor(Palette.tip)
-                        }
-                    }
-                    if !s.displayDescription.isEmpty {
-                        Text(s.displayDescription).foregroundColor(.secondary).textSelection(.enabled)
-                    }
-                    if !s.updatedAt.isEmpty {
-                        // 更新日期；CMS 预设附来源（内置 / CMS 在线同步 / 本地缓存）
-                        Text(L.t("更新于 ", "Updated ") + s.updatedAt + (s.presetId == "cms" ? "  ·  " + CmsRemote.sourceText : ""))
-                            .font(.system(size: 11)).foregroundColor(.secondary)
-                    }
+        }
+    }
+
+    @ViewBuilder
+    func viewHeader(_ s: Standard) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(s.displayName).font(.system(size: 17, weight: .semibold)).textSelection(.enabled)
+                    .lineLimit(1)
+                if !s.version.isEmpty {
+                    Text(s.version).font(.system(size: 11, weight: .bold)).textSelection(.enabled)
+                        .padding(.horizontal, 7).padding(.vertical, 1)
+                        .background(Capsule().fill(Palette.primary)).foregroundColor(.white)
+                }
+                if s.isPreset {
+                    Text(L.t("预设", "Preset")).font(.system(size: 10.5, weight: .semibold))
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .background(Capsule().fill(Palette.tipBg)).foregroundColor(Palette.tip)
                 }
                 Spacer(minLength: 8)
                 if s.name != model.currentName {
@@ -214,6 +215,20 @@ struct StandardsView: View {
                 .fixedSize()
                 Button { startEdit() } label: { Label(L.t("编辑", "Edit"), systemImage: "pencil") }
                     .buttonStyle(.borderedProminent).tint(Palette.primary).fixedSize()
+            }
+            // 第 2 行：更新日期（CMS 预设附来源：内置 / CMS 在线同步 / 本地缓存）+ 说明，单行显示，完整内容见悬停提示
+            HStack(spacing: 18) {
+                if !s.updatedAt.isEmpty {
+                    Text(L.t("更新于 ", "Updated ") + s.updatedAt + (s.presetId == "cms" ? "  ·  " + CmsRemote.sourceText : ""))
+                        .font(.system(size: 11)).foregroundColor(.secondary).fixedSize()
+                }
+                if !s.displayDescription.isEmpty {
+                    HStack(spacing: 8) {
+                        Text(L.t("说明", "Description")).font(.system(size: 11)).foregroundColor(.secondary)
+                        Text(s.displayDescription).font(.system(size: 12)).textSelection(.enabled)
+                            .lineLimit(1).truncationMode(.tail).help(s.displayDescription)
+                    }
+                }
             }
         }
     }
