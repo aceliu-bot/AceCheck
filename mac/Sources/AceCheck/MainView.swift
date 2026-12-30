@@ -125,7 +125,9 @@ struct MainView: View {
                     Button(L.t("重新解析", "Re-analyze")) { model.recheck(ids) }
                     Divider()
                     Button(L.t("从列表移除", "Remove from list")) { model.remove(ids) }
+                    Divider()
                 }
+                Button(L.t("粘贴文件", "Paste files")) { model.pasteFiles() }
             } primaryAction: { ids in
                 model.reveal(ids)
             }
@@ -150,9 +152,9 @@ struct MainView: View {
             Image(systemName: "square.and.arrow.down.on.square")
                 .font(.system(size: 44, weight: .light))
                 .foregroundColor(Palette.primary.opacity(0.8))
-            Text(L.t("把文件或文件夹拖到这里", "Drop files or folders here"))
+            Text(L.t("拖拽或粘贴文件、文件夹到这里", "Drop or paste files or folders here"))
                 .font(.title3.weight(.semibold))
-            Text(L.t("支持图片、音频、视频、字幕；添加后自动检查", "Images, audio, video & subtitles — checked as soon as they're added"))
+            Text(L.t("⌘V 粘贴 · 支持图片、音频、视频、字幕；添加后自动检查", "⌘V to paste · images, audio, video & subtitles — checked as soon as they're added"))
                 .foregroundColor(.secondary)
             HStack(spacing: 10) {
                 Button { model.openFilesPanel() } label: { Label(L.t("添加文件", "Add files"), systemImage: "plus") }
@@ -166,6 +168,7 @@ struct MainView: View {
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .controlBackgroundColor))
+        .contextMenu { Button(L.t("粘贴文件", "Paste files")) { model.pasteFiles() } }
     }
 
     // ---------------- 工具栏 ----------------

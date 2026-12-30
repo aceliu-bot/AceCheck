@@ -106,6 +106,41 @@ final class AppModel: ObservableObject {
         if p.runModal() == .OK { add(p.urls) }
     }
 
+    /// 粘贴添加：访达里复制的文件 / 文件夹，或「拷贝为路径名称」得到的路径文字（每行一个）
+    func pasteFiles() {
+        let pb = NSPasteboard.general
+        var urls = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        if urls.isEmpty, let text = pb.string(forType: .string) {
+            urls = text.components(separatedBy: .newlines).compactMap { line -> URL? in
+                let p = line.trimmingCharacters(in: CharacterSet(charactersIn: " \t'\""))
+                if p.hasPrefix("file://") { return URL(string: p) }
+                if p.hasPrefix("/") || p.hasPrefix("~/") { return URL(fileURLWithPath: (p as NSString).expandingTildeInPath) }
+                return nil
+            }
+        }
+        if urls.isEmpty {
+            alert = AlertMsg(title: "AceCheck",
+                             message: L.t("剪贴板里没有文件。请先在访达中选中文件或文件夹，按 ⌘C 拷贝，再回到这里粘贴。",
+                                          "There are no files on the clipboard. Copy files or folders in Finder (⌘C), then paste them here."))
+            return
+        }
+        let found = urls.filter { FileManager.default.fileExists(atPath: $0.path) }
+        if found.isEmpty {
+            alert = AlertMsg(title: "AceCheck",
+                             message: L.t("找不到剪贴板中的文件，可能已被移动或删除。",
+                                          "The files on the clipboard can't be found. They may have been moved or deleted."))
+            return
+        }
+        let before = items.count
+        alert = nil
+        add(found)
+        if items.count == before && alert == nil {
+            alert = AlertMsg(title: "AceCheck",
+                             message: L.t("没有新增文件：这些文件已在列表中，或文件夹里没有支持的文件。",
+                                          "Nothing was added: the files are already in the list, or the folder has no supported files."))
+        }
+    }
+
     private func enumFiles(_ dir: URL) -> [URL] {
         var out: [URL] = []
         let fm = FileManager.default

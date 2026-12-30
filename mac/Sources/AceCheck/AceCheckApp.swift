@@ -9,6 +9,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             AppModel.shared.checkUpdate(manual: false)
         }
+        // ⌘V 粘贴添加文件（v1.0.11）。用按键监听而不是 onPasteCommand：后者要求列表有焦点，空列表时不起作用
+        pasteMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+            let mods = e.modifierFlags.intersection([.command, .shift, .option, .control])
+            guard mods == .command, e.charactersIgnoringModifiers?.lowercased() == "v" else { return e }
+            let handled = MainActor.assumeIsolated { AppDelegate.pasteIntoList() }
+            return handled ? nil : e
+        }
+    }
+
+    private var pasteMonitor: Any?
+
+    /// 只在主窗口处理；弹出窗口（标准管理、关于）和输入框里的 ⌘V 仍是普通的文字粘贴
+    static func pasteIntoList() -> Bool {
+        guard NSApp.modalWindow == nil, let w = NSApp.keyWindow, !(w is NSPanel),
+              w.sheetParent == nil, w.attachedSheet == nil else { return false }
+        if let t = w.firstResponder as? NSText, t.isEditable { return false }
+        AppModel.shared.pasteFiles()
+        return true
     }
 
     /// 把文件拖到 Dock 图标，或「打开方式 → AceCheck」
@@ -43,6 +61,9 @@ struct AceCheckApp: App {
                     .keyboardShortcut("o", modifiers: .command)
                 Button(L.t("添加文件夹…", "Add Folder…")) { model.openFolderPanel() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
+                // 不设 keyboardShortcut：会和「编辑 → 粘贴」冲突，⌘V 由 AppDelegate 的按键监听处理
+                Button(L.t("粘贴文件（⌘V）", "Paste Files (⌘V)")) { model.pasteFiles() }
+                    .disabled(model.showStandards || model.showAbout)
                 Divider()
                 Button(L.t("导出报告…", "Export Report…")) { model.exportCSV() }
                     .keyboardShortcut("e", modifiers: .command)

@@ -16,6 +16,7 @@ INSTALL
 USE
 - Click + to add files, or the folder button to add whole folders (sub-folders included).
   You can also drag files/folders into the window or onto the Dock icon.
+  Or copy files/folders in Finder and press Cmd+V in AceCheck (or right-click the list > Paste files).
 - Files are checked as soon as they are added. Pick the check standard from the toolbar menu
   (default: CMS Material Acceptance Standard); changing it re-checks everything.
 - Select a file to see rule-by-rule results and all parameters on the right. Right-click for more.
