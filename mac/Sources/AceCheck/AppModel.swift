@@ -383,26 +383,23 @@ final class AppModel: ObservableObject {
             let cms = await CmsRemote.fetch()
             let cmsUpdated = self.acceptCms(cms)
             let cp = Presets.find("cms")
-            let cmsLine = "\n\n" + L.t("CMS物料允收标准 ", "CMS Material Acceptance Standard ") + (cp?.ver ?? "") +
-                L.t("（更新于 ", " (updated ") + (cp?.updated ?? "") + L.t("）", ")") +
-                (cmsUpdated ? L.t("：已在线更新", ": updated online") :
-                    cms != nil ? L.t("：已是最新", ": up to date") :
-                    L.t("：在线获取失败，使用", ": could not fetch online, using ") +
-                    (CmsRemote.source == "builtin" ? L.t("内置版本", "the built-in version") : L.t("本地缓存", "the cached copy")))
+            let std = L.t("CMS物料允收标准 ", "CMS Material Acceptance Standard ")
+            let cmsLine = cmsUpdated ? std + L.t("已更新到 ", "updated to ") + (cp?.ver ?? "") :
+                std + (cp?.ver ?? "") + (cms != nil ? L.t("（", " (") + (cp?.updated ?? "") + L.t("）", ")") : L.t("（未能联网核对）", " (could not check online)"))
             do {
                 let u = try await Updater.check()
                 self.update = u
                 if manual {
                     if let u = u { self.confirmUpdate(u) }
                     else {
-                        self.alert = AlertMsg(title: L.t("检查更新", "Check for updates"),
-                                              message: L.t("已是最新版本（v\(AppInfo.version)）。", "You're up to date (v\(AppInfo.version)).") + cmsLine)
+                        self.alert = AlertMsg(title: L.t("✅ 已是最新版本", "✅ You're up to date"),
+                                              message: "AceCheck v\(AppInfo.version)\n" + cmsLine)
                     }
                 }
             } catch {
                 if manual {
-                    self.alert = AlertMsg(title: L.t("检查更新", "Check for updates"),
-                                          message: L.t("无法检查更新：", "Couldn't check for updates: ") + errText(error) + cmsLine)
+                    self.alert = AlertMsg(title: L.t("⚠️ 检查更新失败", "⚠️ Update check failed"),
+                                          message: errText(error) + "\n\n" + L.t("当前版本 v", "Current version: v") + AppInfo.version + "\n" + cmsLine)
                 }
             }
         }
@@ -424,9 +421,11 @@ final class AppModel: ObservableObject {
 
     func confirmUpdate(_ u: UpdateInfo) {
         let a = NSAlert()
-        a.messageText = L.t("发现新版本 v\(u.versionText)", "Version \(u.versionText) is available")
-        var info = L.t("当前版本 v\(AppInfo.version)。", "You have v\(AppInfo.version).")
-        if !u.notes.isEmpty { info += "\n\n" + String(u.notes.prefix(800)) }
+        a.messageText = L.t("🎉 发现新版本 v\(u.versionText)", "🎉 New version v\(u.versionText)")
+        var info = L.t("当前版本 v", "Current version: v") + AppInfo.version
+        if Updater.canReplaceSelf {
+            info += "\n" + L.t("更新时软件会自动重启，当前文件列表会清空。", "AceCheck will restart, and the current file list will be cleared.")
+        }
         if !Updater.canReplaceSelf {
             info += "\n\n" + L.t("AceCheck 当前不在可写的位置运行（例如直接在「下载」里打开）。请先把 AceCheck 拖到「应用程序」文件夹再更新；或点「下载」手动替换。",
                                  "AceCheck isn't running from a writable location (e.g. straight from Downloads). Move it to Applications first, or click Download and replace it manually.")
