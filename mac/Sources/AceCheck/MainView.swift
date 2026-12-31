@@ -255,15 +255,16 @@ struct StatusBar: View {
             if model.updating {
                 ProgressView().controlSize(.small)
                 Text(L.t("正在下载更新…", "Downloading update…")).foregroundColor(.secondary)
-            } else if let u = model.update {
-                Button { model.confirmUpdate(u) } label: {
-                    Label(L.t("更新到最新版 v\(u.versionText)", "Update to v\(u.versionText)"), systemImage: "arrow.down.circle.fill")
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Palette.tip)
-                .controlSize(.small)
             } else {
-                // 没有新版本时：常规颜色的「检查更新」，点击手动检查（有新版会弹出升级确认）
+                if let u = model.update {
+                    Button { model.confirmUpdate(u) } label: {
+                        Label(L.t("发现新版本 v\(u.versionText)，点击更新", "New version v\(u.versionText) – click to update"), systemImage: "arrow.down.circle.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Palette.tip)
+                    .controlSize(.small)
+                }
+                // 常规颜色的「检查更新」，有新版本时也保留，点击手动检查（有新版会弹出升级确认）
                 Button { model.checkUpdate(manual: true) } label: {
                     Text(model.checkingUpdate ? L.t("正在检查…", "Checking…") : L.t("检查更新", "Check for updates"))
                         .foregroundColor(.secondary)

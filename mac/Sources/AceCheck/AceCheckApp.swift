@@ -5,8 +5,8 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
-        // 启动后后台检查更新（不打扰；有新版本时状态栏出现蓝色按钮）
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+        // 启动 5 秒后后台检查更新（不弹窗；有新版本时状态栏「检查更新」旁出现蓝色提醒按钮）
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
             AppModel.shared.checkUpdate(manual: false)
         }
         // ⌘V 粘贴添加文件（v1.0.11）。用按键监听而不是 onPasteCommand：后者要求列表有焦点，空列表时不起作用

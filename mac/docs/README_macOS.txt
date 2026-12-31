@@ -47,7 +47,7 @@ and replaces the built-in CMS standard when a newer version is out; offline, it 
 Stored in ~/Library/Application Support/AceCheck/standards.json
 
 UPDATES
-AceCheck checks for updates at launch. When one is available, a blue "Update to v..." button appears
+AceCheck checks for updates 5 s after launch. When one is available, a blue "New version v..." button appears
 at the bottom right; one click downloads it, replaces the app and reopens it.
 (Keep AceCheck in Applications - it can't replace itself when opened straight from Downloads.)
 
