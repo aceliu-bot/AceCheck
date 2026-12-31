@@ -190,11 +190,11 @@ struct DetailView: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                     if let note = x.note {
                                         HStack(alignment: .top, spacing: 4) {
-                                            Image(systemName: "exclamationmark.triangle.fill")
+                                            Image(systemName: x.noteInfo ? "info.circle" : "exclamationmark.triangle.fill")
                                             Text(note.text).fixedSize(horizontal: false, vertical: true)
                                         }
                                         .font(.system(size: 11.5))
-                                        .foregroundColor(Palette.warn)
+                                        .foregroundColor(x.noteInfo ? Color.secondary : Palette.warn)
                                     }
                                 }
                             }

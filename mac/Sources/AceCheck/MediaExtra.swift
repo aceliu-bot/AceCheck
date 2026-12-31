@@ -9,6 +9,8 @@ struct ExtraItem: Identifiable {
     let name: Tx
     let value: Tx
     let note: Tx?
+    /// true = 只是说明，不用处理（灰色，不带警告图标）
+    var noteInfo = false
 }
 
 /// 详细参数（与 Windows 版 MediaExtra.cs 对应）：图片 EXIF / ICC / 色彩模式，
@@ -22,9 +24,9 @@ enum MediaExtra {
     static let gAud = Tx("音频流", "Audio stream")
     static let gFile = Tx("文件", "File")
 
-    static func add(_ m: inout MediaItem, _ g: Tx, _ zh: String, _ en: String, _ v: Tx, note: Tx? = nil) {
+    static func add(_ m: inout MediaItem, _ g: Tx, _ zh: String, _ en: String, _ v: Tx, note: Tx? = nil, info: Bool = false) {
         if v.zh.isEmpty { return }
-        m.extra.append(ExtraItem(group: g, name: Tx(zh, en), value: v, note: note))
+        m.extra.append(ExtraItem(group: g, name: Tx(zh, en), value: v, note: note, noteInfo: info))
     }
 
     static func addS(_ m: inout MediaItem, _ g: Tx, _ zh: String, _ en: String, _ s: String?, note: Tx? = nil) {
@@ -233,8 +235,10 @@ enum MediaExtra {
         let fs = faststart(m.path)
         if fs == 1 { add(&m, gCont, "moov 位置", "moov atom", Tx("文件开头（支持边下边播）", "At start (fast start)")) }
         else if fs == 0 {
+            // CMS 上传时会自动修复，所以只作说明，不作警告（v1.0.12）
             add(&m, gCont, "moov 位置", "moov atom", Tx("文件末尾", "At end"),
-                note: Tx("需下载完才能开始播放，建议用 faststart 重新封装", "Playback waits for full download; remux with faststart"))
+                note: Tx("上传 CMS 时会自动修复；建议后续做视频时用 faststart 封装", "CMS fixes this automatically on upload; export future videos with faststart"),
+                info: true)
         }
     }
 
